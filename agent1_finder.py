@@ -1,7 +1,6 @@
 import json
 import os
-from googleapiclient.discovery import build
-import yt_dlp
+import requests
 
 POSTED_FILE = "posted.json"
 RAW_CLIP_PATH = "raw_clip.mp4"
@@ -15,51 +14,47 @@ def load_posted():
 
 
 def find_and_download_clip():
-    api_key = os.environ["YOUTUBE_API_KEY"]
-    youtube = build("youtube", "v3", developerKey=api_key)
     posted_ids = set(load_posted())
 
-    # India ke trending & viral short clips / movie scenes search karega
-    search_response = youtube.search().list(
-        part="snippet",
-        q="trending viral movie clips shorts",
-        type="video",
-        videoDuration="short",
-        order="viewCount",
-        regionCode="IN",
-        maxResults=25,
-    ).execute()
+    search = requests.get(
+        "https://archive.org/advancedsearch.php",
+        params={
+            "q": 'mediatype:movies AND (subject:"trailer" OR subject:"short" OR subject:"animation" OR subject:"action")',
+            "fl[]": ["identifier", "title"],
+            "sort[]": "downloads desc",
+            "rows": 40,
+            "output": "json",
+        },
+        timeout=30,
+    ).json()
 
     selected = None
-    for item in search_response.get("items", []):
-        vid = item["id"]["videoId"]
-        if vid not in posted_ids:
-            selected = {
-                "id": vid,
-                "title": item["snippet"]["title"],
-                "url": f"https://www.youtube.com/watch?v={vid}",
-            }
+    for doc in search.get("response", {}).get("docs", []):
+        item_id = doc["identifier"]
+        if item_id in posted_ids:
+            continue
+        meta = requests.get(f"https://archive.org/metadata/{item_id}", timeout=30).json()
+        for f in meta.get("files", []):
+            name = f.get("name", "")
+            size = int(f.get("size", 0) or 0)
+            if name.lower().endswith(".mp4") and 1_000_000 <= size <= 25_000_000:
+                selected = {
+                    "id": item_id,
+                    "title": doc.get("title", "Classic Movie Clip"),
+                    "url": f"https://archive.org/download/{item_id}/{name}",
+                }
+                break
+        if selected:
             break
 
     if not selected:
-        raise RuntimeError("Koi naya unposted viral clip nahi mila.")
+        raise RuntimeError("Koi naya unposted MP4 clip nahi mila.")
 
-    ydl_opts = {
-        "format": "bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4]/best",
-        "outtmpl": RAW_CLIP_PATH,
-        "merge_output_format": "mp4",
-        "overwrites": True,
-        "quiet": True,
-    }
-
-    cookies_text = os.getenv("YT_COOKIES", "").strip()
-    if cookies_text:
-        with open("/tmp/cookies.txt", "w", encoding="utf-8") as cf:
-            cf.write(cookies_text)
-        ydl_opts["cookiefile"] = "/tmp/cookies.txt"
-
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        ydl.download([selected["url"]])
+    with requests.get(selected["url"], stream=True, timeout=120) as r:
+        r.raise_for_status()
+        with open(RAW_CLIP_PATH, "wb") as out:
+            for chunk in r.iter_content(chunk_size=8192):
+                out.write(chunk)
 
     print(f"Agent 1: Downloaded '{selected['title']}' ({selected['id']})")
     return selected["id"], selected["title"], RAW_CLIP_PATH
