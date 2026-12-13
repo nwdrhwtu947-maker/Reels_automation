@@ -46,7 +46,7 @@ def find_and_download_clip():
         raise RuntimeError("Top 10 me koi naya unposted Hindi clip nahi mila.")
 
     ydl_opts = {
-        "format": "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+        "format": "bv*+ba/b",
         "outtmpl": RAW_CLIP_PATH,
         "merge_output_format": "mp4",
         "overwrites": True,
