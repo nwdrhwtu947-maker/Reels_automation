@@ -19,8 +19,8 @@ def format_timestamp(seconds):
 
 def generate_subtitles(video_path):
     try:
-        model = WhisperModel("tiny", device="cpu", compute_type="int8")
-        segments, _ = model.transcribe(video_path, beam_size=1)
+        model = WhisperModel("small", device="cpu", compute_type="int8")
+        segments, _ = model.transcribe(video_path, beam_size=2, language="hi")
         lines = []
         idx = 1
         for seg in segments:
@@ -41,17 +41,17 @@ def generate_subtitles(video_path):
 
 
 def generate_caption_and_hashtags(title):
-    fallback = f"{title}\n\n#reels #trending #viral #explore #movies"
+    fallback = f"{title}\n\n#reels #hindireels #bollywood #trending #viral"
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return fallback
     try:
         client = genai.Client(api_key=api_key)
         prompt = (
-            f"Is video title ke liye Instagram & Facebook Reel ka ek chhota, engaging Hinglish hook "
-            f"aur 8 trending hashtags likho (sirf final caption output do): '{title}'"
+            f"Is Hindi video title ke liye Instagram Reel ka ek chhota, catchy Hinglish hook "
+            f"aur 8 trending hashtags likho (sirf final caption do): '{title}'"
         )
-        resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+        resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
         return resp.text.strip() or fallback
     except Exception as e:
         print(f"Gemini caption fallback: {e}")
@@ -63,14 +63,19 @@ def edit_video(raw_path, title):
     bg_files = glob.glob("bg_music/*.mp3")
     bg_song = random.choice(bg_files) if bg_files else None
 
+    # 9:16 HD Crop + Cinematic Color Grading (contrast, rich saturation, crisp sharpness)
     vf = (
-        "scale=1080:1920:force_original_aspect_ratio=increase,"
+        "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,"
         "crop=1080:1920,"
-        "eq=contrast=1.06:saturation=1.12,"
-        "unsharp=5:5:0.8:5:5:0.0"
+        "eq=contrast=1.10:brightness=0.02:saturation=1.22,"
+        "unsharp=5:5:1.1:5:5:0.0"
     )
     if has_subs and os.path.exists(SRT_PATH):
-        vf += f",subtitles={SRT_PATH}:force_style='Fontsize=16,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,Outline=2,Alignment=2,MarginV=55'"
+        vf += (
+            f",subtitles={SRT_PATH}:force_style="
+            "'Fontsize=20,Bold=1,PrimaryColour=&H0000FFFF,OutlineColour=&H00000000,"
+            "Outline=3,Shadow=1,Alignment=2,MarginV=65'"
+        )
 
     cmd = ["ffmpeg", "-y", "-i", raw_path]
     if bg_song:
@@ -87,15 +92,15 @@ def edit_video(raw_path, title):
     cmd.extend([
         "-t", "45",
         "-c:v", "libx264",
-        "-preset", "fast",
-        "-crf", "23",
+        "-preset", "medium",
+        "-crf", "19",
         "-c:a", "aac",
-        "-b:a", "128k",
+        "-b:a", "192k",
         "-movflags", "+faststart",
         EDITED_REEL_PATH,
     ])
 
     subprocess.run(cmd, check=True)
     caption = generate_caption_and_hashtags(title)
-    print("Agent 2: Reel edit aur enhance ho gayi!")
+    print("Agent 2: Color-graded HD Reel + Captions ready!")
     return EDITED_REEL_PATH, caption
