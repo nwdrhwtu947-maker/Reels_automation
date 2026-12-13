@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import requests
 
 POSTED_FILE = "posted.json"
@@ -13,16 +14,21 @@ def load_posted():
         return json.load(f)
 
 
+def is_hindi_or_latin_title(title):
+    # Korean/Chinese/Japanese/Arabic/Russian scripts ko filter karega
+    return not re.search(r"[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af\u0600-\u06ff\u0400-\u04ff]", title)
+
+
 def find_and_download_clip():
     posted_ids = set(load_posted())
 
     search = requests.get(
         "https://archive.org/advancedsearch.php",
         params={
-            "q": 'mediatype:movies AND (subject:"trailer" OR subject:"short" OR subject:"animation" OR subject:"action")',
+            "q": 'mediatype:movies AND (language:"Hindi" OR language:"hin" OR subject:"Hindi" OR subject:"Bollywood")',
             "fl[]": ["identifier", "title"],
             "sort[]": "downloads desc",
-            "rows": 40,
+            "rows": 50,
             "output": "json",
         },
         timeout=30,
@@ -31,7 +37,8 @@ def find_and_download_clip():
     selected = None
     for doc in search.get("response", {}).get("docs", []):
         item_id = doc["identifier"]
-        if item_id in posted_ids:
+        title = doc.get("title", "Hindi Movie Clip")
+        if item_id in posted_ids or not is_hindi_or_latin_title(title):
             continue
         meta = requests.get(f"https://archive.org/metadata/{item_id}", timeout=30).json()
         for f in meta.get("files", []):
@@ -40,7 +47,7 @@ def find_and_download_clip():
             if name.lower().endswith(".mp4") and 1_000_000 <= size <= 25_000_000:
                 selected = {
                     "id": item_id,
-                    "title": doc.get("title", "Classic Movie Clip"),
+                    "title": title,
                     "url": f"https://archive.org/download/{item_id}/{name}",
                 }
                 break
@@ -48,7 +55,7 @@ def find_and_download_clip():
             break
 
     if not selected:
-        raise RuntimeError("Koi naya unposted MP4 clip nahi mila.")
+        raise RuntimeError("Koi naya unposted Hindi MP4 clip nahi mila.")
 
     with requests.get(selected["url"], stream=True, timeout=120) as r:
         r.raise_for_status()
