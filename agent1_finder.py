@@ -19,7 +19,6 @@ def find_and_download_clip():
     youtube = build("youtube", "v3", developerKey=api_key)
     posted_ids = set(load_posted())
 
-    # India ke Top 10 Trending / Viral Hindi Shorts & Movie Clips
     search_response = youtube.search().list(
         part="snippet",
         q="hindi viral movie scene shorts OR trending hindi clips",
@@ -31,26 +30,17 @@ def find_and_download_clip():
         maxResults=10,
     ).execute()
 
-    selected = None
-    for item in search_response.get("items", []):
-        vid = item["id"]["videoId"]
-        if vid not in posted_ids:
-            selected = {
-                "id": vid,
-                "title": item["snippet"]["title"],
-                "url": f"https://www.youtube.com/watch?v={vid}",
-            }
-            break
-
-    if not selected:
-        raise RuntimeError("Top 10 me koi naya unposted Hindi clip nahi mila.")
-
     ydl_opts = {
-        "format": "bv*+ba/b",
+        "format": "bv*+ba/b/best",
         "outtmpl": RAW_CLIP_PATH,
         "merge_output_format": "mp4",
         "overwrites": True,
         "quiet": True,
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android_vr", "tv", "web"],
+            }
+        },
     }
 
     cookies_text = os.getenv("YT_COOKIES", "").strip()
@@ -59,8 +49,18 @@ def find_and_download_clip():
             cf.write(cookies_text)
         ydl_opts["cookiefile"] = "/tmp/cookies.txt"
 
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        ydl.download([selected["url"]])
+    for item in search_response.get("items", []):
+        vid = item["id"]["videoId"]
+        if vid in posted_ids:
+            continue
+        title = item["snippet"]["title"]
+        url = f"https://www.youtube.com/watch?v={vid}"
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                ydl.download([url])
+            print(f"Agent 1: Downloaded '{title}' ({vid})")
+            return vid, title, RAW_CLIP_PATH
+        except Exception as e:
+            print(f"Skipping {vid}: {e}")
 
-    print(f"Agent 1: Downloaded '{selected['title']}' ({selected['id']})")
-    return selected["id"], selected["title"], RAW_CLIP_PATH
+    raise RuntimeError("Top 10 me koi bhi downloadable clip nahi mila.")
