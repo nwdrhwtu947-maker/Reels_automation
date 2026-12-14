@@ -6,7 +6,7 @@ from agent3_uploader import publish_reel
 
 
 def save_posted(video_id):
-    posted = load_posted()
+    posted = list(load_posted())
     if video_id not in posted:
         posted.append(video_id)
     with open(POSTED_FILE, "w", encoding="utf-8") as f:
@@ -29,7 +29,17 @@ def main():
         save_posted(video_id)
         print("Pipeline Complete: 1 Reel successfully published & logged!")
     finally:
-        cleanup_temp_files(raw_path, ready_path, "subs.srt")
+        cleanup_temp_files(
+            raw_path,
+            ready_path,
+            "subs.srt",
+            "viral_subs.ass",
+            "audio_tmp.wav",
+            "clip_seg.mp4",
+            "cropped_9_16.mp4",
+            "tracked_noaudio.mp4",
+            "cookies.txt",
+        )
 
 
 if __name__ == "__main__":
