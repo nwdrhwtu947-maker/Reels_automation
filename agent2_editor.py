@@ -30,6 +30,7 @@ def _write_yaclip_config(yaclip_dir):
     cfg["video_processing"]["device"] = "cpu"
     cfg["video_processing"]["video_encoder"] = "cpu"
     cfg["video_processing"]["fast_mode"] = False
+    cfg["video_processing"]["content_type_override"] = "PODCAST"
     cfg["video_processing"]["auto_face_tracking"] = True
     cfg["video_processing"]["subtitles"]["enabled"] = True
     cfg["video_processing"]["subtitles"]["uppercase"] = True
@@ -87,12 +88,12 @@ formatted = [
 ]
 
 rendered = ClipRenderer().render_clips(video_path, formatted, content_type=content_type)
-out_mp4 = str(rendered[0])
-txt_path = Path(out_mp4.replace(".mp4", ".txt"))
+out_mp4 = Path(rendered[0]).resolve()
+txt_path = Path(str(out_mp4).replace(".mp4", ".txt"))
 caption = txt_path.read_text(encoding="utf-8").strip() if txt_path.exists() else fallback_title
 
 Path("yaclip_result.json").write_text(
-    json.dumps({"mp4": out_mp4, "caption": caption}),
+    json.dumps({"mp4": str(out_mp4), "caption": caption}),
     encoding="utf-8",
 )
 '''
@@ -122,7 +123,11 @@ def edit_video(raw_path, title="Trending Hindi Video"):
     with open(os.path.join(yaclip_dir, "yaclip_result.json"), "r", encoding="utf-8") as f:
         res = json.load(f)
 
+    src_mp4 = res["mp4"]
+    if not os.path.isabs(src_mp4):
+        src_mp4 = os.path.join(yaclip_dir, src_mp4)
+
     final_path = "final_reel.mp4"
-    shutil.copyfile(res["mp4"], final_path)
+    shutil.copyfile(src_mp4, final_path)
     caption = res.get("caption") or f"{title}\n\n#reels #viral #trending #hindi"
     return final_path, caption
