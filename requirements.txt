@@ -4,3 +4,4 @@ google-genai
 cloudinary
 requests
 faster-whisper
+opencv-python-headless
