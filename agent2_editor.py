@@ -3,6 +3,7 @@ import json
 import os
 import random
 import subprocess
+import time
 import cv2
 from faster_whisper import WhisperModel
 from google import genai
@@ -57,12 +58,23 @@ Return STRICT JSON only (no markdown, no code fences):
   "caption": "<engaging 2-line Hinglish Instagram Reels caption with 5 relevant hashtags>"
 }}
 """
-    resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
-    raw = resp.text.strip().replace("```json", "").replace("```", "").strip()
-    data = json.loads(raw)
-    start = max(0.0, float(data["start"]))
-    end = max(start + 25.0, min(start + 45.0, float(data["end"])))
-    return start, end, data["hook_title"], data["caption"]
+    for model_name in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]:
+        try:
+            resp = client.models.generate_content(model=model_name, contents=prompt)
+            raw = resp.text.strip().replace("```json", "").replace("```", "").strip()
+            data = json.loads(raw)
+            start = max(0.0, float(data["start"]))
+            end = max(start + 25.0, min(start + 45.0, float(data["end"])))
+            return start, end, data["hook_title"], data["caption"]
+        except Exception as e:
+            print(f"Model {model_name} failed: {e}")
+            time.sleep(3)
+
+    start = float(lines[0]["start"]) if lines else 0.0
+    end = start + 35.0
+    hook_title = " ".join(title.split()[:5])
+    caption = f"{title}\n\n#reels #viral #trending #hindi #explore"
+    return start, end, hook_title, caption
 
 
 def face_track_crop_9_16(input_path, output_path):
