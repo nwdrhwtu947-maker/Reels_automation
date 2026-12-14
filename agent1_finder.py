@@ -2,6 +2,7 @@ import json
 import os
 import random
 import subprocess
+import time
 from googleapiclient.discovery import build
 
 POSTED_FILE = "posted.json"
@@ -22,15 +23,6 @@ def load_posted():
     return set()
 
 
-def setup_cookies():
-    cookies_data = os.environ.get("YT_COOKIES", "").strip()
-    if cookies_data:
-        with open("cookies.txt", "w", encoding="utf-8") as f:
-            f.write(cookies_data)
-        return "cookies.txt"
-    return None
-
-
 def find_and_download_clip():
     api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
     if not api_key:
@@ -38,7 +30,6 @@ def find_and_download_clip():
 
     youtube = build("youtube", "v3", developerKey=api_key)
     posted_ids = load_posted()
-    cookies_file = setup_cookies()
 
     queries = NICHE_QUERIES.copy()
     random.shuffle(queries)
@@ -72,13 +63,12 @@ def find_and_download_clip():
                 "yt-dlp",
                 "--no-playlist",
                 "--remote-components", "ejs:github",
+                "--extractor-args", "youtube:player_client=mweb,default",
                 "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/b",
                 "--merge-output-format", "mp4",
                 "-o", out_path,
+                url,
             ]
-            if cookies_file:
-                cmd.extend(["--cookies", cookies_file])
-            cmd.append(url)
 
             print(f"Trying download: {vid_id} | {title}")
             proc = subprocess.run(cmd, capture_output=True, text=True)
@@ -88,5 +78,6 @@ def find_and_download_clip():
                 return vid_id, title, out_path
             else:
                 print(f"Skipped {vid_id}: {proc.stderr[-300:]}")
+                time.sleep(2)
 
     raise RuntimeError("Koi bhi naya downloadable Hindi video nahi mila.")
