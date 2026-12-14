@@ -151,7 +151,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         f.write(header + "\n".join(events))
 
 
-def edit_video_to_reel(raw_path, title):
+def edit_video_to_reel(raw_path, title="Trending Hindi Video"):
     lines, words = transcribe_audio(raw_path)
     start, end, hook_title, caption = pick_viral_hook(title, lines)
 
@@ -178,3 +178,7 @@ def edit_video_to_reel(raw_path, title):
         ])
 
     return final_path, caption
+
+
+def edit_video(raw_path, title="Trending Hindi Video"):
+    return edit_video_to_reel(raw_path, title)
