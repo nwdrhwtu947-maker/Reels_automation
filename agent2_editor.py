@@ -43,7 +43,7 @@ def _write_yaclip_config(yaclip_dir):
 
 
 def _write_yaclip_runner(yaclip_dir):
-    runner_code = '''import json
+    runner_code = r'''import json
 import os
 import sys
 from pathlib import Path
