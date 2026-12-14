@@ -25,11 +25,32 @@ def load_posted():
 
 def setup_cookies():
     cookies_data = os.environ.get("YT_COOKIES", "").strip()
-    if cookies_data:
-        with open("cookies.txt", "w", encoding="utf-8") as f:
-            f.write(cookies_data)
-        return "cookies.txt"
-    return None
+    if not cookies_data:
+        print("Warning: YT_COOKIES secret empty hai!")
+        return None
+    if cookies_data.startswith("["):
+        try:
+            items = json.loads(cookies_data)
+            lines = ["# Netscape HTTP Cookie File\n"]
+            for c in items:
+                domain = c.get("domain", "")
+                flag = "TRUE" if domain.startswith(".") else "FALSE"
+                path = c.get("path", "/")
+                secure = "TRUE" if c.get("secure", False) else "FALSE"
+                exp = str(int(c.get("expirationDate", 0)))
+                name = c.get("name", "")
+                val = c.get("value", "")
+                lines.append(f"{domain}\t{flag}\t{path}\t{secure}\t{exp}\t{name}\t{val}\n")
+            cookies_data = "".join(lines)
+            print(f"Converted JSON cookies to Netscape ({len(items)} cookies)")
+        except Exception as e:
+            print(f"JSON cookie parse error: {e}")
+
+    with open("cookies.txt", "w", encoding="utf-8") as f:
+        f.write(cookies_data)
+    has_auth = ("SAPISID" in cookies_data) or ("LOGIN_INFO" in cookies_data)
+    print(f"Cookies saved ({len(cookies_data.splitlines())} lines, logged_in={has_auth})")
+    return "cookies.txt"
 
 
 def find_and_download_clip():
@@ -78,7 +99,6 @@ def find_and_download_clip():
                 "yt-dlp",
                 "--no-playlist",
                 "--remote-components", "ejs:github",
-                "--extractor-args", "youtube:player_client=web_creator,default",
                 "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/b",
                 "--merge-output-format", "mp4",
                 "-o", out_path,
@@ -94,7 +114,7 @@ def find_and_download_clip():
                 print(f"Downloaded successfully: {vid_id}")
                 return vid_id, title, out_path
             else:
-                print(f"Skipped {vid_id}: {proc.stderr[-300:]}")
+                print(f"Skipped {vid_id}: {proc.stderr[-800:]}")
                 time.sleep(3)
 
     raise RuntimeError("Koi bhi naya downloadable Hindi video nahi mila.")
