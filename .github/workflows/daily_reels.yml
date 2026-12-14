@@ -15,6 +15,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Clone YaClip Engine
+        run: git clone --depth 1 https://github.com/dimaskiddo/yaclip.git yaclip
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -23,14 +26,17 @@ jobs:
       - name: Setup Deno
         uses: denoland/setup-deno@v2
 
-      - name: Install FFmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install System Dependencies
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libegl1 libgles2 libgl1
 
       - name: Start PO Token Provider
         run: docker run --name bgutil-provider -d --init -p 127.0.0.1:4416:4416 brainicism/bgutil-ytdlp-pot-provider
 
       - name: Install Dependencies
-        run: pip install -r requirements.txt
+        run: |
+          pip install -r yaclip/requirements.txt
+          pip install -r requirements.txt
+          pip install --force-reinstall --no-deps opencv-python-headless
 
       - name: Run 3-Agent Pipeline
         env:
