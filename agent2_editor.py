@@ -13,14 +13,14 @@ def _write_yaclip_config(yaclip_dir):
     with open(example_path, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
 
-    cfg["ai"]["stt"]["provider"] = "local"
-    cfg["ai"]["stt"]["local"]["device"] = "cpu"
-    cfg["ai"]["stt"]["local"]["model_size"] = "base"
+    cfg["ai_pipeline"]["stt"]["provider"] = "local"
+    cfg["ai_pipeline"]["stt"]["local"]["device"] = "cpu"
+    cfg["ai_pipeline"]["stt"]["local"]["model_size"] = "base"
 
-    cfg["ai"]["llm"]["provider"] = "cloud"
-    cfg["ai"]["llm"]["cloud"]["provider"] = "google"
-    cfg["ai"]["llm"]["cloud"]["api_key"] = api_key
-    cfg["ai"]["llm"]["cloud"]["model"] = "gemini-3.5-flash-lite"
+    cfg["ai_pipeline"]["llm"]["provider"] = "cloud"
+    cfg["ai_pipeline"]["llm"]["cloud"]["provider"] = "google"
+    cfg["ai_pipeline"]["llm"]["cloud"]["api_key"] = api_key
+    cfg["ai_pipeline"]["llm"]["cloud"]["model"] = "gemini-3.5-flash-lite"
 
     cfg["clip_selection"]["default_clips"] = 1
     cfg["clip_selection"]["default_clip_duration_seconds"] = 38
