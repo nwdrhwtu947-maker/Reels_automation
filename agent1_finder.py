@@ -1,100 +1,92 @@
 import json
 import os
-import re
+import random
+import subprocess
 from googleapiclient.discovery import build
-import requests
-import yt_dlp
 
 POSTED_FILE = "posted.json"
-RAW_CLIP_PATH = "raw_clip.mp4"
+
+NICHE_QUERIES = [
+    "Bollywood Hollywood movie trailer breakdown update Hindi",
+    "Human psychology relationship podcast Hindi",
+    "Corporate job career reality podcast Hindi",
+    "Indian mystery mythology facts podcast Hindi",
+    "Viral world record amazing news Hindi",
+]
 
 
 def load_posted():
-    if not os.path.exists(POSTED_FILE):
-        return []
-    with open(POSTED_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+    if os.path.exists(POSTED_FILE):
+        with open(POSTED_FILE, "r", encoding="utf-8") as f:
+            return set(json.load(f))
+    return set()
 
 
-def is_hindi_or_latin(title):
-    return not re.search(r"[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af\u0600-\u06ff\u0400-\u04ff]", title)
+def setup_cookies():
+    cookies_data = os.environ.get("YT_COOKIES", "").strip()
+    if cookies_data:
+        with open("cookies.txt", "w", encoding="utf-8") as f:
+            f.write(cookies_data)
+        return "cookies.txt"
+    return None
 
 
 def find_and_download_clip():
-    api_key = os.environ["YOUTUBE_API_KEY"]
+    api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("YOUTUBE_API_KEY missing hai.")
+
     youtube = build("youtube", "v3", developerKey=api_key)
-    posted_ids = set(load_posted())
+    posted_ids = load_posted()
+    cookies_file = setup_cookies()
 
-    search_response = youtube.search().list(
-        part="snippet",
-        q="hindi viral movie scene shorts OR trending hindi clips",
-        type="video",
-        videoDuration="short",
-        order="viewCount",
-        relevanceLanguage="hi",
-        regionCode="IN",
-        maxResults=10,
-    ).execute()
+    queries = NICHE_QUERIES.copy()
+    random.shuffle(queries)
 
-    ydl_opts = {
-        "format": "bv*+ba/b",
-        "outtmpl": RAW_CLIP_PATH,
-        "merge_output_format": "mp4",
-        "overwrites": True,
-        "quiet": True,
-        "remote_components": ["ejs:github"],
-    }
+    for query in queries:
+        req = youtube.search().list(
+            part="snippet",
+            q=query,
+            type="video",
+            videoDuration="medium",
+            relevanceLanguage="hi",
+            regionCode="IN",
+            order="viewCount",
+            maxResults=10,
+        )
+        res = req.execute()
 
-    cookies_text = os.getenv("YT_COOKIES", "").strip()
-    if cookies_text:
-        with open("/tmp/cookies.txt", "w", encoding="utf-8") as cf:
-            cf.write(cookies_text)
-        ydl_opts["cookiefile"] = "/tmp/cookies.txt"
+        for item in res.get("items", []):
+            vid_id = item["id"]["videoId"]
+            title = item["snippet"]["title"]
 
-    for item in search_response.get("items", []):
-        vid = item["id"]["videoId"]
-        if vid in posted_ids:
-            continue
-        title = item["snippet"]["title"]
-        url = f"https://www.youtube.com/watch?v={vid}"
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                ydl.download([url])
-            print(f"Agent 1: Downloaded YouTube '{title}' ({vid})")
-            return vid, title, RAW_CLIP_PATH
-        except Exception as e:
-            print(f"Skipping YT {vid}: {e}")
+            if vid_id in posted_ids:
+                continue
 
-    # Safe Hindi Fallback (agar YouTube cloud IP block kare)
-    search = requests.get(
-        "https://archive.org/advancedsearch.php",
-        params={
-            "q": 'mediatype:movies AND (language:"Hindi" OR language:"hin" OR subject:"Hindi" OR subject:"Bollywood")',
-            "fl[]": ["identifier", "title"],
-            "sort[]": "downloads desc",
-            "rows": 40,
-            "output": "json",
-        },
-        timeout=30,
-    ).json()
+            url = f"https://www.youtube.com/watch?v={vid_id}"
+            out_path = "raw_clip.mp4"
+            if os.path.exists(out_path):
+                os.remove(out_path)
 
-    for doc in search.get("response", {}).get("docs", []):
-        item_id = doc["identifier"]
-        title = doc.get("title", "Hindi Movie Clip")
-        if item_id in posted_ids or not is_hindi_or_latin(title):
-            continue
-        meta = requests.get(f"https://archive.org/metadata/{item_id}", timeout=30).json()
-        for f in meta.get("files", []):
-            name = f.get("name", "")
-            size = int(f.get("size", 0) or 0)
-            if name.lower().endswith(".mp4") and 1_000_000 <= size <= 25_000_000:
-                url = f"https://archive.org/download/{item_id}/{name}"
-                with requests.get(url, stream=True, timeout=120) as r:
-                    r.raise_for_status()
-                    with open(RAW_CLIP_PATH, "wb") as out:
-                        for chunk in r.iter_content(chunk_size=8192):
-                            out.write(chunk)
-                print(f"Agent 1: Downloaded Archive Hindi '{title}' ({item_id})")
-                return item_id, title, RAW_CLIP_PATH
+            cmd = [
+                "yt-dlp",
+                "--no-playlist",
+                "--remote-components", "ejs:github",
+                "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/b",
+                "--merge-output-format", "mp4",
+                "-o", out_path,
+            ]
+            if cookies_file:
+                cmd.extend(["--cookies", cookies_file])
+            cmd.append(url)
 
-    raise RuntimeError("Koi bhi naya Hindi clip nahi mila.")
+            print(f"Trying download: {vid_id} | {title}")
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+
+            if proc.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 100_000:
+                print(f"Downloaded successfully: {vid_id}")
+                return vid_id, title, out_path
+            else:
+                print(f"Skipped {vid_id}: {proc.stderr[-300:]}")
+
+    raise RuntimeError("Koi bhi naya downloadable Hindi video nahi mila.")
