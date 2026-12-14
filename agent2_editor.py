@@ -2,73 +2,119 @@ import glob
 import json
 import os
 import random
-import re
 import subprocess
 import cv2
 from faster_whisper import WhisperModel
 from google import genai
 
-EDITED_REEL_PATH = "ready_reel.mp4"
-ASS_PATH = "viral_subs.ass"
+
+def run_cmd(cmd):
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"Command failed: {' '.join(cmd)}\n{res.stderr}")
+    return res
 
 
-def ass_time(sec):
-    sec = max(0.0, sec)
-    h = int(sec // 3600)
-    m = int((sec % 3600) // 60)
-    s = int(sec % 60)
-    cs = int((sec - int(sec)) * 100)
+def format_ass_time(seconds):
+    h = int(seconds // 3600)
+    m = int((seconds % 3600) // 60)
+    s = int(seconds % 60)
+    cs = int((seconds - int(seconds)) * 100)
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
-def transcribe_video(video_path):
-    audio_tmp = "audio_tmp.wav"
-    subprocess.run(
-        ["ffmpeg", "-y", "-i", video_path, "-t", "600", "-vn", "-ac", "1", "-ar", "16000", audio_tmp],
-        check=True,
-    )
+def transcribe_audio(video_path):
+    run_cmd(["ffmpeg", "-y", "-i", video_path, "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", "audio_tmp.wav"])
     model = WhisperModel("base", device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(audio_tmp, beam_size=1, language="hi")
-    seg_list = [{"start": s.start, "end": s.end, "text": s.text.strip()} for s in segments if s.text.strip()]
-    if os.path.exists(audio_tmp):
-        os.remove(audio_tmp)
-    return seg_list
+    segments, _ = model.transcribe("audio_tmp.wav", language="hi", word_timestamps=True)
+    words = []
+    lines = []
+    for seg in segments:
+        lines.append({"start": round(seg.start, 2), "end": round(seg.end, 2), "text": seg.text.strip()})
+        if seg.words:
+            for w in seg.words:
+                words.append({"start": w.start, "end": w.end, "word": w.word.strip()})
+    return lines, words
 
 
-def pick_viral_hook(segments, title):
-    default_start, default_end = 15.0, 52.0
-    default_hook = "DEKHO YE VIRAL MOMENT!"
-    default_caption = f"{title}\n\n#reels #hindireels #podcast #bollywood #trending #viral"
+def pick_viral_hook(title, lines):
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    client = genai.Client(api_key=api_key)
 
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key or not segments:
-        return default_start, default_end, default_hook, default_caption
+    transcript_text = "\n".join([f"[{l['start']} - {l['end']}] {l['text']}" for l in lines[:120]])
+    prompt = f"""
+You are a viral Hindi Reels editor. Analyze this video title and transcript, and pick the SINGLE most gripping 30 to 40 second hook segment.
+Title: {title}
 
-    transcript_lines = "\n".join(
-        f"[{s['start']:.1f}s - {s['end']:.1f}s] {s['text']}" for s in segments[:120]
-    )
-    prompt = (
-        f"Video title: '{title}'\nTranscript:\n{transcript_lines}\n\n"
-        "Isme se sabse engaging, suspenseful ya viral 30 se 40 second ka HOOK part chuno.\n"
-        "Sirf valid JSON return karo:\n"
-        '{"start": 25, "end": 62, "hook_title": "4 WORD HINGLISH HOOK", "caption": "Catchy Hinglish Reel caption + 8 hashtags"}'
-    )
-    try:
-        client = genai.Client(api_key=api_key)
-        resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
-        raw = re.sub(r"```json|```", "", resp.text).strip()
-        data = json.loads(raw)
-        start = float(data.get("start", default_start))
-        end = float(data.get("end", start + 35))
-        if end - start < 20 or end - start > 45:
-            end = start + 38
-        return start, end, str(data.get("hook_title", default_hook))[:40].upper(), str(data.get("caption", default_caption))
-    except Exception as e:
-        print(f"Gemini hook fallback: {e}")
-        return default_start, default_end, default_hook, default_caption
+Transcript:
+{transcript_text}
+
+Return STRICT JSON only (no markdown, no code fences):
+{{
+  "start": <float start time in seconds>,
+  "end": <float end time in seconds (30 to 40 sec after start)>,
+  "hook_title": "<short punchy 4-6 word Hindi/Hinglish top banner hook>",
+  "caption": "<engaging 2-line Hinglish Instagram Reels caption with 5 relevant hashtags>"
+}}
+"""
+    resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
+    raw = resp.text.strip().replace("```json", "").replace("```", "").strip()
+    data = json.loads(raw)
+    start = max(0.0, float(data["start"]))
+    end = max(start + 25.0, min(start + 45.0, float(data["end"])))
+    return start, end, data["hook_title"], data["caption"]
 
 
-def build_viral_ass(segments, start_sec, end_sec, hook_title):
+def face_track_crop_9_16(input_path, output_path):
+    cap = cv2.VideoCapture(input_path)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+    crop_w = int(h * 9 / 16)
+    if crop_w % 2 != 0:
+        crop_w -= 1
+    if crop_w > w:
+        crop_w = w - (w % 2)
+
+    face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    tmp_video = "tracked_noaudio.mp4"
+    out = cv2.VideoWriter(tmp_video, fourcc, fps, (crop_w, h))
+
+    center_x = w / 2.0
+    alpha = 0.08
+    frame_idx = 0
+
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            break
+        if frame_idx % 3 == 0:
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            faces = face_cascade.detectMultiScale(gray, scaleFactor=1.2, minNeighbors=5, minSize=(40, 40))
+            if len(faces) > 0:
+                fx, fy, fw, fh = max(faces, key=lambda b: b[2] * b[3])
+                target_x = fx + fw / 2.0
+                center_x = alpha * target_x + (1 - alpha) * center_x
+
+        x1 = int(max(0, min(w - crop_w, center_x - crop_w / 2.0)))
+        cropped = frame[:, x1:x1 + crop_w]
+        out.write(cropped)
+        frame_idx += 1
+
+    cap.release()
+    out.release()
+
+    run_cmd([
+        "ffmpeg", "-y", "-i", tmp_video, "-i", input_path,
+        "-map", "0:v:0", "-map", "1:a:0?",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "20",
+        "-c:a", "aac", "-b:a", "128k", output_path
+    ])
+
+
+def build_viral_ass(words, start, end, hook_title, ass_path="viral_subs.ass"):
     header = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -76,129 +122,59 @@ PlayResY: 1920
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Hook,Arial,54,&H00FFFFFF,&H000000FF,&H00000000,&H900000D0,1,0,0,0,100,100,0,0,3,12,0,8,40,40,210,1
-Style: Viral,Arial,68,&H0000FFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,2,2,50,50,360,1
+Style: HookBanner,Arial,54,&H00FFFFFF,&H000000FF,&H000000CC,&H000000CC,-1,0,0,0,100,100,0,0,3,18,0,8,60,60,160,1
+Style: ViralCap,Arial,74,&H0000FFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,3,2,60,60,340,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
-    events = [f"Dialogue: 1,0:00:00.00,0:00:05.50,Hook,,0,0,0,,{hook_title}"]
+    dur = end - start
+    events = [f"Dialogue: 1,0:00:00.00,{format_ass_time(dur)},HookBanner,,0,0,0,,{hook_title.upper()}"]
 
-    for seg in segments:
-        if seg["end"] < start_sec or seg["start"] > end_sec:
-            continue
-        s_rel = max(0.0, seg["start"] - start_sec)
-        e_rel = min(end_sec - start_sec, seg["end"] - start_sec)
-        words = seg["text"].split()
-        if not words or e_rel <= s_rel:
-            continue
-        chunks = [" ".join(words[i:i + 3]) for i in range(0, len(words), 3)]
-        step = (e_rel - s_rel) / len(chunks)
-        for idx, ch in enumerate(chunks):
-            cs = s_rel + idx * step
-            ce = cs + step
-            events.append(f"Dialogue: 0,{ass_time(cs)},{ass_time(ce)},Viral,,0,0,0,,{ch.upper()}")
+    seg_words = [w for w in words if w["end"] > start and w["start"] < end]
+    chunk = []
+    for w in seg_words:
+        chunk.append(w)
+        if len(chunk) >= 3:
+            s_t = max(0.0, chunk[0]["start"] - start)
+            e_t = max(s_t + 0.2, min(dur, chunk[-1]["end"] - start))
+            txt = " ".join(x["word"] for x in chunk).upper()
+            events.append(f"Dialogue: 0,{format_ass_time(s_t)},{format_ass_time(e_t)},ViralCap,,0,0,0,,{txt}")
+            chunk = []
+    if chunk:
+        s_t = max(0.0, chunk[0]["start"] - start)
+        e_t = max(s_t + 0.2, min(dur, chunk[-1]["end"] - start))
+        txt = " ".join(x["word"] for x in chunk).upper()
+        events.append(f"Dialogue: 0,{format_ass_time(s_t)},{format_ass_time(e_t)},ViralCap,,0,0,0,,{txt}")
 
-    with open(ASS_PATH, "w", encoding="utf-8") as f:
+    with open(ass_path, "w", encoding="utf-8") as f:
         f.write(header + "\n".join(events))
 
 
-def smart_face_track_crop(input_clip, output_tracked):
-    cap = cv2.VideoCapture(input_clip)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+def edit_video_to_reel(raw_path, title):
+    lines, words = transcribe_audio(raw_path)
+    start, end, hook_title, caption = pick_viral_hook(title, lines)
 
-    crop_w = min(w, int(h * 9 / 16))
-    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-    out = cv2.VideoWriter(output_tracked, fourcc, fps, (1080, 1920))
+    run_cmd(["ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", raw_path, "-c:v", "libx264", "-preset", "fast", "-c:a", "aac", "clip_seg.mp4"])
+    face_track_crop_9_16("clip_seg.mp4", "cropped_9_16.mp4")
+    build_viral_ass(words, start, end, hook_title, "viral_subs.ass")
 
-    face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-    smooth_x = w / 2.0
-    target_x = w / 2.0
-    frame_idx = 0
+    vf = "scale=1080:1920:flags=lanczos,eq=contrast=1.08:brightness=0.02:saturation=1.18,unsharp=5:5:0.8:5:5:0.0,ass=viral_subs.ass"
+    bg_tracks = glob.glob("bg_music/*.mp3")
+    final_path = "final_reel.mp4"
 
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-        # Har 5th frame par face detect karein (fast + smooth)
-        if frame_idx % 5 == 0 and w > crop_w:
-            small = cv2.resize(frame, (0, 0), fx=0.5, fy=0.5)
-            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
-            faces = face_cascade.detectMultiScale(gray, 1.15, 5, minSize=(25, 25))
-            if len(faces) > 0:
-                # Sabse bada (main speaker) face chunein
-                fx, _, fw, _ = max(faces, key=lambda b: b[2] * b[3])
-                target_x = (fx + fw / 2.0) * 2.0
-
-        # Smooth camera pan (jhatke nahi lagenge)
-        smooth_x = 0.88 * smooth_x + 0.12 * target_x
-        x1 = int(max(0, min(w - crop_w, smooth_x - crop_w / 2.0)))
-        cropped = frame[0:h, x1:x1 + crop_w]
-        resized = cv2.resize(cropped, (1080, 1920), interpolation=cv2.INTER_LANCZOS4)
-        out.write(resized)
-        frame_idx += 1
-
-    cap.release()
-    out.release()
-
-
-def edit_video(raw_path, title):
-    segments = transcribe_video(raw_path)
-    start_sec, end_sec, hook_title, caption = pick_viral_hook(segments, title)
-    duration = round(end_sec - start_sec, 2)
-    build_viral_ass(segments, start_sec, end_sec, hook_title)
-
-    hook_clip = "hook_16x9.mp4"
-    tracked_clip = "tracked_9x16.mp4"
-
-    # Step 1: Sirf viral hook cut karein
-    subprocess.run(
-        ["ffmpeg", "-y", "-ss", str(start_sec), "-t", str(duration), "-i", raw_path, "-c", "copy", hook_clip],
-        check=True,
-    )
-
-    # Step 2: AI Face-Tracking 9:16 Auto-Reframe
-    smart_face_track_crop(hook_clip, tracked_clip)
-
-    # Step 3: Cinematic Color Grading + BG Song + Pro Viral Captions
-    bg_files = glob.glob("bg_music/*.mp3")
-    bg_song = random.choice(bg_files) if bg_files else None
-
-    vf = f"eq=contrast=1.12:brightness=0.02:saturation=1.25,unsharp=5:5:1.1:5:5:0.0,ass={ASS_PATH}"
-
-    cmd = ["ffmpeg", "-y", "-i", tracked_clip, "-i", hook_clip]
-    if bg_song:
-        cmd.extend(["-stream_loop", "-1", "-i", bg_song])
-        cmd.extend([
-            "-filter_complex",
-            f"[0:v]{vf}[vout];[1:a]volume=0.9[a0];[2:a]volume=0.16[a1];[a0][a1]amix=inputs=2:duration=first:dropout_transition=2,loudnorm[aout]",
-            "-map", "[vout]",
-            "-map", "[aout]",
+    if bg_tracks:
+        bg = random.choice(bg_tracks)
+        run_cmd([
+            "ffmpeg", "-y", "-i", "cropped_9_16.mp4", "-stream_loop", "-1", "-i", bg,
+            "-filter_complex", f"[0:v]{vf}[v];[0:a]volume=1.0[a0];[1:a]volume=0.12[a1];[a0][a1]amix=inputs=2:duration=first[a]",
+            "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-c:a", "aac", "-shortest", final_path
         ])
     else:
-        cmd.extend([
-            "-filter_complex",
-            f"[0:v]{vf}[vout];[1:a]loudnorm[aout]",
-            "-map", "[vout]",
-            "-map", "[aout]",
+        run_cmd([
+            "ffmpeg", "-y", "-i", "cropped_9_16.mp4",
+            "-vf", vf,
+            "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-c:a", "aac", final_path
         ])
 
-    cmd.extend([
-        "-c:v", "libx264",
-        "-preset", "medium",
-        "-crf", "19",
-        "-c:a", "aac",
-        "-b:a", "192k",
-        "-movflags", "+faststart",
-        EDITED_REEL_PATH,
-    ])
-
-    subprocess.run(cmd, check=True)
-    for tmp in (hook_clip, tracked_clip, ASS_PATH):
-        if os.path.exists(tmp):
-            os.remove(tmp)
-
-    print(f"Agent 2: Pro Face-Tracked Reel ready ({start_sec:.1f}s - {end_sec:.1f}s)!")
-    return EDITED_REEL_PATH, caption
+    return final_path, caption
