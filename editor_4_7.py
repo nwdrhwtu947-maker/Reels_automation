@@ -14,9 +14,7 @@ def _ass_time(seconds: float) -> str:
     h = int(seconds // 3600)
     m = int((seconds % 3600) // 60)
     s = int(seconds % 60)
-    cs = int(round((seconds - int(seconds)) * 100))
-    if cs >= 100:
-        cs = 99
+    cs = min(99, int(round((seconds - int(seconds)) * 100)))
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
@@ -24,16 +22,8 @@ def _probe_dimensions(video_path: str) -> tuple[int, int]:
     try:
         out = subprocess.check_output(
             [
-                "ffprobe",
-                "-v",
-                "error",
-                "-select_streams",
-                "v:0",
-                "-show_entries",
-                "stream=width,height",
-                "-of",
-                "json",
-                video_path,
+                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=width,height", "-of", "json", video_path,
             ],
             text=True,
         )
@@ -50,128 +40,113 @@ def _detect_speaker_center_x(video_path: str, sample_fps: float = 2.0) -> float:
 
         if not hasattr(cv2, "CascadeClassifier") or not hasattr(cv2, "VideoCapture"):
             return 0.5
-
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
             return 0.5
-
         fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 1920
         step = max(1, int(round(fps / sample_fps)))
-
-        cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-        face_cascade = cv2.CascadeClassifier(cascade_path)
-
+        face_cascade = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        )
         xs = []
-        frame_idx = 0
+        idx = 0
         while True:
             ret, frame = cap.read()
             if not ret:
                 break
-            if frame_idx % step == 0:
+            if idx % step == 0:
                 gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-                faces = face_cascade.detectMultiScale(
-                    gray, scaleFactor=1.15, minNeighbors=5, minSize=(60, 60)
-                )
+                faces = face_cascade.detectMultiScale(gray, 1.15, 5, minSize=(60, 60))
                 if len(faces) > 0:
                     x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
                     xs.append((x + w / 2.0) / width)
-            frame_idx += 1
-
+            idx += 1
         cap.release()
-        if not xs:
-            return 0.5
-        return float(np.median(xs))
+        return float(np.median(xs)) if xs else 0.5
     except Exception:
         return 0.5
 
 
-def _generate_tscaps_ass(
-    video_path: str,
-    ass_path: str,
-    model_size: str = "small",
-    language: str | None = None,
-    words_per_line: int = 3,
-) -> None:
+def _generate_tscaps_ass(video_path: str, ass_path: str, model_size: str = "small", language: str | None = None):
     model = WhisperModel(model_size, device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(
-        video_path,
-        language=language,
-        word_timestamps=True,
-        vad_filter=True,
+    segments, _ = model.transcribe(video_path, language=language, word_timestamps=True, vad_filter=True)
+    words = [
+        {"text": w.word.strip(), "start": w.start, "end": w.end}
+        for seg in segments if seg.words
+        for w in seg.words if w.word.strip()
+    ]
+    header = (
+        f"[Script Info]\nScriptType: v4.00+\nPlayResX: {OUT_W}\nPlayResY: {OUT_H}\n"
+        "WrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+        "Alignment, MarginL, MarginR, MarginV, Encoding\n"
+        "Style: Tscaps,Arial Black,72,&H00FFFFFF,&H0000D6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,3,2,60,60,260,1\n\n"
+        "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
-
-    words = []
-    for seg in segments:
-        if not seg.words:
-            continue
-        for w in seg.words:
-            text = w.word.strip()
-            if text:
-                words.append({"text": text, "start": w.start, "end": w.end})
-
-    header = f"""[Script Info]
-ScriptType: v4.00+
-PlayResX: {OUT_W}
-PlayResY: {OUT_H}
-WrapStyle: 2
-ScaledBorderAndShadow: yes
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Tscaps,Arial Black,72,&H00FFFFFF,&H0000D6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,3,2,60,60,260,1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-
     events = []
-    for i in range(0, len(words), words_per_line):
-        chunk = words[i : i + words_per_line]
-        if not chunk:
-            continue
-
-        for active_idx, active_word in enumerate(chunk):
-            ev_start = active_word["start"]
-            ev_end = (
-                chunk[active_idx + 1]["start"]
-                if active_idx + 1 < len(chunk)
-                else active_word["end"]
-            )
-            if ev_end <= ev_start:
-                ev_end = ev_start + 0.12
-
-            styled_parts = []
+    for i in range(0, len(words), 3):
+        chunk = words[i : i + 3]
+        for idx, aw in enumerate(chunk):
+            st = aw["start"]
+            en = chunk[idx + 1]["start"] if idx + 1 < len(chunk) else aw["end"]
+            if en <= st:
+                en = st + 0.12
+            parts = []
             for j, w in enumerate(chunk):
                 clean = w["text"].upper().replace("{", "").replace("}", "")
-                if j == active_idx:
-                    styled_parts.append(
-                        r"{\c&H0000D6FF&\fscx112\fscy112\t(0,120,\fscx100\fscy100)}"
-                        + clean
-                        + r"{\r}"
-                    )
+                if j == idx:
+                    parts.append(r"{\c&H0000D6FF&\fscx112\fscy112\t(0,120,\fscx100\fscy100)}" + clean + r"{\r}")
                 else:
-                    styled_parts.append(clean)
-
-            line_text = " ".join(styled_parts)
-            events.append(
-                f"Dialogue: 0,{_ass_time(ev_start)},{_ass_time(ev_end)},Tscaps,,0,0,0,,{line_text}"
-            )
-
+                    parts.append(clean)
+            events.append(f"Dialogue: 0,{_ass_time(st)},{_ass_time(en)},Tscaps,,0,0,0,,{' '.join(parts)}")
     with open(ass_path, "w", encoding="utf-8") as f:
         f.write(header + "\n".join(events) + "\n")
 
 
-def process_clip_4_7(
-    input_path: str,
-    output_path: str,
-    start_time: str | None = None,
-    end_time: str | None = None,
-    whisper_model: str = "small",
-    language: str | None = None,
-) -> str:
+def process_clip_4_7(input_path: str, output_path: str, start_time: str | None = None, end_time: str | None = None, whisper_model: str = "small", language: str | None = None) -> str:
     with tempfile.TemporaryDirectory() as tmpdir:
-        trimmed_path = os.path.join(tmpdir, "trimmed.mp4")
-        ass_path = os.path.join(tmpdir, "captions.ass")
+        trimmed = os.path.join(tmpdir, "trimmed.mp4")
+        ass_file = os.path.join(tmpdir, "captions.ass")
+        cmd = ["ffmpeg", "-y"]
+        if start_time:
+            cmd += ["-ss", str(start_time)]
+        if end_time:
+            cmd += ["-to", str(end_time)]
+        cmd += ["-i", input_path, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "128k", trimmed]
+        subprocess.run(cmd, check=True)
 
-        trim
+        cx = _detect_speaker_center_x(trimmed)
+        sw, sh = _probe_dimensions(trimmed)
+        ch = sh
+        cw = int(round(ch * (4.0 / 7.0)))
+        if cw > sw:
+            cw = sw
+            ch = int(round(cw * (7.0 / 4.0)))
+        cw -= cw % 2
+        ch -= ch % 2
+        crop_x = max(0, min(int(round(cx * sw - cw / 2.0)), sw - cw))
+        crop_y = max(0, (sh - ch) // 2)
+
+        _generate_tscaps_ass(trimmed, ass_file, model_size=whisper_model, language=language)
+        ass_esc = ass_file.replace("\\", "/").replace(":", "\\:")
+        vf = f"crop={cw}:{ch}:{crop_x}:{crop_y},scale={OUT_W}:{OUT_H},ass='{ass_esc}'"
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", trimmed, "-vf", vf, "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", output_path],
+            check=True,
+        )
+    return output_path
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("--input", required=True)
+    p.add_argument("--output", required=True)
+    p.add_argument("--start", default=None)
+    p.add_argument("--end", default=None)
+    p.add_argument("--model", default="small")
+    p.add_argument("--lang", default=None)
+    a = p.parse_args()
+    process_clip_4_7(a.input, a.output, a.start, a.end, a.model, a.lang)
+    print("Done!")
