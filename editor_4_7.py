@@ -68,6 +68,30 @@ def _detect_speaker_center_x(video_path: str, sample_fps: float = 2.0) -> float:
         return 0.5
 
 
+def _to_hinglish_words(words: list[dict]) -> list[dict]:
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not words or not api_key:
+        return words
+    try:
+        from google import genai
+        client = genai.Client(api_key=api_key)
+        raw_tokens = [w["text"] for w in words]
+        prompt = (
+            "Convert each spoken word in this JSON array into Hinglish (Hindi written in Roman/English letters, e.g. 'अगर' -> 'AGAR', 'मेरे' -> 'MERE'). "
+            "Do NOT use Devanagari or Urdu script, and do NOT translate Hindi into English. Keep exact same array length and order. "
+            f"Return ONLY a JSON array of {len(raw_tokens)} strings:\n{json.dumps(raw_tokens, ensure_ascii=False)}"
+        )
+        resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
+        cleaned = resp.text.strip().replace("```json", "").replace("```", "").strip()
+        hinglish_tokens = json.loads(cleaned)
+        if isinstance(hinglish_tokens, list) and len(hinglish_tokens) == len(words):
+            for w, ht in zip(words, hinglish_tokens):
+                w["text"] = str(ht)
+    except Exception:
+        pass
+    return words
+
+
 def _generate_tscaps_ass(video_path: str, ass_path: str, model_size: str = "small", language: str | None = None):
     model = WhisperModel(model_size, device="cpu", compute_type="int8")
     segments, _ = model.transcribe(video_path, language=language, word_timestamps=True, vad_filter=True)
@@ -76,13 +100,14 @@ def _generate_tscaps_ass(video_path: str, ass_path: str, model_size: str = "smal
         for seg in segments if seg.words
         for w in seg.words if w.word.strip()
     ]
+    words = _to_hinglish_words(words)
     header = (
         f"[Script Info]\nScriptType: v4.00+\nPlayResX: {OUT_W}\nPlayResY: {OUT_H}\n"
         "WrapStyle: 2\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\n"
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        "Style: Tscaps,Arial Black,72,&H00FFFFFF,&H0000D6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,3,2,60,60,260,1\n\n"
+        "Style: Tscaps,DejaVu Sans,68,&H00FFFFFF,&H0000D6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,3,2,60,60,260,1\n\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
     events = []
