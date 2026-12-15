@@ -1,9 +1,8 @@
 import argparse
+import json
 import os
 import subprocess
 import tempfile
-import cv2
-import numpy as np
 from faster_whisper import WhisperModel
 
 OUT_W = 1080
@@ -21,38 +20,70 @@ def _ass_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
+def _probe_dimensions(video_path: str) -> tuple[int, int]:
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=width,height",
+                "-of",
+                "json",
+                video_path,
+            ],
+            text=True,
+        )
+        stream = json.loads(out)["streams"][0]
+        return int(stream["width"]), int(stream["height"])
+    except Exception:
+        return 1920, 1080
+
+
 def _detect_speaker_center_x(video_path: str, sample_fps: float = 2.0) -> float:
-    cap = cv2.VideoCapture(video_path)
-    if not cap.isOpened():
+    try:
+        import cv2
+        import numpy as np
+
+        if not hasattr(cv2, "CascadeClassifier") or not hasattr(cv2, "VideoCapture"):
+            return 0.5
+
+        cap = cv2.VideoCapture(video_path)
+        if not cap.isOpened():
+            return 0.5
+
+        fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 1920
+        step = max(1, int(round(fps / sample_fps)))
+
+        cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        face_cascade = cv2.CascadeClassifier(cascade_path)
+
+        xs = []
+        frame_idx = 0
+        while True:
+            ret, frame = cap.read()
+            if not ret:
+                break
+            if frame_idx % step == 0:
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                faces = face_cascade.detectMultiScale(
+                    gray, scaleFactor=1.15, minNeighbors=5, minSize=(60, 60)
+                )
+                if len(faces) > 0:
+                    x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
+                    xs.append((x + w / 2.0) / width)
+            frame_idx += 1
+
+        cap.release()
+        if not xs:
+            return 0.5
+        return float(np.median(xs))
+    except Exception:
         return 0.5
-
-    fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
-    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 1920
-    step = max(1, int(round(fps / sample_fps)))
-
-    cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-    face_cascade = cv2.CascadeClassifier(cascade_path)
-
-    xs = []
-    frame_idx = 0
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-        if frame_idx % step == 0:
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            faces = face_cascade.detectMultiScale(
-                gray, scaleFactor=1.15, minNeighbors=5, minSize=(60, 60)
-            )
-            if len(faces) > 0:
-                x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
-                xs.append((x + w / 2.0) / width)
-        frame_idx += 1
-
-    cap.release()
-    if not xs:
-        return 0.5
-    return float(np.median(xs))
 
 
 def _generate_tscaps_ass(
@@ -143,98 +174,4 @@ def process_clip_4_7(
         trimmed_path = os.path.join(tmpdir, "trimmed.mp4")
         ass_path = os.path.join(tmpdir, "captions.ass")
 
-        trim_cmd = ["ffmpeg", "-y"]
-        if start_time:
-            trim_cmd += ["-ss", start_time]
-        if end_time:
-            trim_cmd += ["-to", end_time]
-        trim_cmd += [
-            "-i",
-            input_path,
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "18",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "128k",
-            trimmed_path,
-        ]
-        subprocess.run(trim_cmd, check=True)
-
-        center_x = _detect_speaker_center_x(trimmed_path)
-
-        cap = cv2.VideoCapture(trimmed_path)
-        src_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 1920
-        src_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) or 1080
-        cap.release()
-
-        crop_h = src_h
-        crop_w = int(round(crop_h * (4.0 / 7.0)))
-        if crop_w > src_w:
-            crop_w = src_w
-            crop_h = int(round(crop_w * (7.0 / 4.0)))
-        crop_w -= crop_w % 2
-        crop_h -= crop_h % 2
-
-        crop_x = int(round(center_x * src_w - crop_w / 2.0))
-        crop_x = max(0, min(crop_x, src_w - crop_w))
-        crop_y = max(0, (src_h - crop_h) // 2)
-
-        _generate_tscaps_ass(
-            trimmed_path, ass_path, model_size=whisper_model, language=language
-        )
-
-        ass_escaped = ass_path.replace("\\", "/").replace(":", "\\:")
-
-        vf = f"crop={crop_w}:{crop_h}:{crop_x}:{crop_y},scale={OUT_W}:{OUT_H},ass='{ass_escaped}'"
-        render_cmd = [
-            "ffmpeg",
-            "-y",
-            "-i",
-            trimmed_path,
-            "-vf",
-            vf,
-            "-c:v",
-            "libx264",
-            "-preset",
-            "medium",
-            "-crf",
-            "20",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "copy",
-            "-movflags",
-            "+faststart",
-            output_path,
-        ]
-        subprocess.run(render_cmd, check=True)
-
-    return output_path
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Speaker-centered 4:7 crop + Tscaps-style animated captions"
-    )
-    parser.add_argument("--input", required=True, help="Input video path")
-    parser.add_argument("--output", required=True, help="Output 4:7 MP4 path")
-    parser.add_argument("--start", default=None, help="Start timestamp (e.g. 00:05:32)")
-    parser.add_argument("--end", default=None, help="End timestamp (e.g. 00:06:06)")
-    parser.add_argument("--model", default="small", help="faster-whisper model size")
-    parser.add_argument("--lang", default=None, help="Language code (e.g. hi, en)")
-    args = parser.parse_args()
-
-    process_clip_4_7(
-        args.input,
-        args.output,
-        start_time=args.start,
-        end_time=args.end,
-        whisper_model=args.model,
-        language=args.lang,
-    )
-    print(f"Done! Saved 4:7 edited reel to: {args.output}")
+        trim
