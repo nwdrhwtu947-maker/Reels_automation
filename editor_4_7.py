@@ -5,8 +5,8 @@ import subprocess
 import tempfile
 from faster_whisper import WhisperModel
 
-OUT_W = 1080
-OUT_H = 1890
+OUT_W = 1440
+OUT_H = 1080
 
 
 def _ass_time(seconds: float) -> str:
@@ -107,12 +107,12 @@ def _generate_tscaps_ass(video_path: str, ass_path: str, model_size: str = "smal
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        "Style: Tscaps,DejaVu Sans,68,&H00FFFFFF,&H0000D6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,5,3,2,60,60,260,1\n\n"
+        "Style: Tscaps,DejaVu Sans,58,&H00FFFFFF,&H0000D6FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,60,60,90,1\n\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
     events = []
-    for i in range(0, len(words), 3):
-        chunk = words[i : i + 3]
+    for i in range(0, len(words), 4):
+        chunk = words[i : i + 4]
         for idx, aw in enumerate(chunk):
             st = aw["start"]
             en = chunk[idx + 1]["start"] if idx + 1 < len(chunk) else aw["end"]
@@ -145,10 +145,10 @@ def process_clip_4_7(input_path: str, output_path: str, start_time: str | None =
         cx = _detect_speaker_center_x(trimmed)
         sw, sh = _probe_dimensions(trimmed)
         ch = sh
-        cw = int(round(ch * (4.0 / 7.0)))
+        cw = int(round(ch * (4.0 / 3.0)))
         if cw > sw:
             cw = sw
-            ch = int(round(cw * (7.0 / 4.0)))
+            ch = int(round(cw * (3.0 / 4.0)))
         cw -= cw % 2
         ch -= ch % 2
         crop_x = max(0, min(int(round(cx * sw - cw / 2.0)), sw - cw))
