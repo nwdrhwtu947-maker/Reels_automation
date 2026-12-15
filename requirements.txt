@@ -1,4 +1,7 @@
+yt-dlp
+google-generativeai
 faster-whisper
 opencv-python-headless
 numpy
-
+requests
+python-dotenv
