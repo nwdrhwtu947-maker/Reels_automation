@@ -3,7 +3,7 @@ import os
 import subprocess
 
 CHANNEL_URL = "https://www.youtube.com/@rajshamani/videos"
-HISTORY_FILE = "posted_history.json"
+POSTED_FILE = "posted_history.json"
 RAW_OUTPUT = "raw_clip.mp4"
 
 
@@ -18,10 +18,10 @@ def _save_cookies():
     return "cookies.txt"
 
 
-def _load_history():
-    if os.path.exists(HISTORY_FILE):
+def load_posted():
+    if os.path.exists(POSTED_FILE):
         try:
-            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+            with open(POSTED_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, list):
                 return set(data)
@@ -42,7 +42,7 @@ def _fetch_channel_videos():
     out = subprocess.check_output(cmd, text=True)
     data = json.loads(out)
     entries = data.get("entries") or []
-    posted = _load_history()
+    posted = load_posted()
 
     candidates = []
     for item in entries:
