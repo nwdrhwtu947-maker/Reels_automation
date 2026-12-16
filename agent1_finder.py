@@ -64,6 +64,8 @@ def _try_download(video_id, cookies_file=None, use_warp=False):
     url = f"https://www.youtube.com/watch?v={video_id}"
     cmd = [
         "yt-dlp",
+        "--remote-components",
+        "ejs:github",
         "-f",
         "bv*[height<=2160]+ba/b[height<=2160]/b",
         "--merge-output-format",
