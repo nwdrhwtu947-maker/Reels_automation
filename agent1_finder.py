@@ -75,7 +75,7 @@ def _try_download(video_id, cookies_file=None, use_warp=False):
     ]
     if use_warp:
         cmd += ["--proxy", "socks5://127.0.0.1:40000"]
-    elif cookies_file:
+    if cookies_file:
         cmd += ["--cookies", cookies_file]
 
     cmd.append(url)
@@ -93,19 +93,19 @@ def find_and_download_clip():
         raise RuntimeError("Raj Shamani channel par koi naya unposted podcast nahi mila.")
 
     for idx, (vid, title) in enumerate(candidates[:3], start=1):
-        try:
-            print(f"Trying download ({idx}/3) via WARP: {vid} | {title}")
-            if _try_download(vid, cookies_file=cookies_file, use_warp=True):
-                print(f"Downloaded successfully: {vid}")
-                return vid, title, RAW_OUTPUT
-        except Exception:
-            print(f"WARP skipped, trying cookies for {vid}...")
-
-        try:
-            if _try_download(vid, cookies_file=cookies_file, use_warp=False):
-                print(f"Downloaded successfully: {vid}")
-                return vid, title, RAW_OUTPUT
-        except Exception as e:
-            print(f"Skipped {vid}: {e}")
+        print(f"Trying download ({idx}/3): {vid} | {title}")
+        for label, ck, wp in [
+            ("no-cookies", None, False),
+            ("cookies", cookies_file, False),
+            ("warp", cookies_file, True),
+        ]:
+            if label == "cookies" and not ck:
+                continue
+            try:
+                if _try_download(vid, cookies_file=ck, use_warp=wp):
+                    print(f"Downloaded successfully ({label}): {vid}")
+                    return vid, title, RAW_OUTPUT
+            except Exception as e:
+                print(f"Attempt {label} failed for {vid}: {e}")
 
     raise RuntimeError("3 attempts ke baad stop kiya.")
