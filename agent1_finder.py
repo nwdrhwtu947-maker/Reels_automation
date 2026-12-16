@@ -65,7 +65,7 @@ def _try_download(video_id, cookies_file=None, use_warp=False):
     cmd = [
         "yt-dlp",
         "-f",
-        "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080]",
+        "bv*[height<=2160]+ba/b[height<=2160]/b",
         "--merge-output-format",
         "mp4",
         "-o",
@@ -77,7 +77,9 @@ def _try_download(video_id, cookies_file=None, use_warp=False):
         cmd += ["--cookies", cookies_file]
 
     cmd.append(url)
-    subprocess.run(cmd, check=True)
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(res.stderr.strip() or f"exit code {res.returncode}")
     return os.path.exists(RAW_OUTPUT)
 
 
