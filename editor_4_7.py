@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import random
 import subprocess
 import requests
 import numpy as np
@@ -17,6 +18,18 @@ try:
     )
 except Exception:
     FACE_CASCADE = None
+
+# Modeled on video-autocaps-main (tscaps) templates
+TSCAPS_STYLES = [
+    {"name": "Cleo",   "font": "DejaVu Serif", "size": 54, "primary": "&H00F5F5F5&", "accent": "&H00A8E6CF&", "outline": 3, "shadow": 3, "upper": False, "anim": "settle"},
+    {"name": "Hugo",   "font": "DejaVu Sans",  "size": 56, "primary": "&H00FFFFFF&", "accent": "&H0000EAFF&", "outline": 4, "shadow": 0, "upper": True,  "anim": "flash"},
+    {"name": "Pastor", "font": "DejaVu Sans",  "size": 52, "primary": "&H0047D6E6&", "accent": "&H00FFFFFF&", "outline": 3, "shadow": 3, "upper": False, "anim": "rise"},
+    {"name": "Enzo",   "font": "DejaVu Sans",  "size": 58, "primary": "&H00FFFFFF&", "accent": "&H0000D4FF&", "outline": 6, "shadow": 2, "upper": True,  "anim": "pop"},
+    {"name": "Sara",   "font": "DejaVu Serif", "size": 56, "primary": "&H00FAF3E0&", "accent": "&H0047D6E6&", "outline": 3, "shadow": 2, "upper": False, "anim": "fade"},
+    {"name": "Milo",   "font": "DejaVu Sans",  "size": 56, "primary": "&H00FFFFFF&", "accent": "&H0000FF9D&", "outline": 6, "shadow": 3, "upper": True,  "anim": "pop"},
+    {"name": "Noor",   "font": "DejaVu Sans",  "size": 54, "primary": "&H00F0FFF4&", "accent": "&H0098FB98&", "outline": 4, "shadow": 2, "upper": False, "anim": "flash"},
+    {"name": "Vera",   "font": "DejaVu Serif", "size": 50, "primary": "&H00FFFFFF&", "accent": "&H00FFE082&", "outline": 4, "shadow": 3, "upper": False, "anim": "fade"},
+]
 
 
 def _run(cmd):
@@ -54,8 +67,8 @@ def _has_existing_captions(video_path):
     return "YES" in (res.text or "").strip().upper()
 
 
-def _segments_to_1by1_hinglish(segs):
-    """Converts Whisper segments to 100% ASCII Roman Hinglish and splits 1-by-1 word timings."""
+def _segments_to_phrases(segs):
+    """Converts Whisper segments into balanced 100% Roman Hinglish multi-word phrases."""
     raw_list = [{"s": round(s.start, 2), "e": round(s.end, 2), "t": s.text.strip()} for s in segs if s.text.strip()]
     if not raw_list:
         return []
@@ -79,19 +92,23 @@ def _segments_to_1by1_hinglish(segs):
         except Exception:
             pass
 
-    words = []
+    phrases = []
     for item in raw_list:
         clean_t = re.sub(r"[^A-Za-z0-9'?!., -]", "", str(item.get("t", ""))).strip()
         tokens = [w for w in clean_t.split() if w]
         if not tokens:
             continue
         s_t, e_t = float(item["s"]), float(item["e"])
-        step = max(0.08, (e_t - s_t) / len(tokens))
-        for idx, tok in enumerate(tokens):
-            ws = s_t + idx * step
-            we = min(e_t, ws + step)
-            words.append({"word": tok, "start": ws, "end": we})
-    return words
+        # Split long segments into balanced 5-6 word phrases (tscaps style)
+        chunk_size = 6
+        total_chunks = max(1, (len(tokens) + chunk_size - 1) // chunk_size)
+        dur_per_chunk = (e_t - s_t) / total_chunks
+        for c_idx in range(total_chunks):
+            sub = tokens[c_idx * chunk_size:(c_idx + 1) * chunk_size]
+            cs = s_t + c_idx * dur_per_chunk
+            ce = min(e_t, cs + dur_per_chunk)
+            phrases.append({"words": sub, "start": cs, "end": ce})
+    return phrases
 
 
 def _fmt_ass_time(sec):
@@ -102,7 +119,10 @@ def _fmt_ass_time(sec):
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
-def _build_ass(words, hook_banner, skip_captions, ass_path="captions.ass"):
+def _build_tscaps_ass(phrases, hook_banner, skip_captions, ass_path="captions.ass"):
+    st = random.choice(TSCAPS_STYLES)
+    print(f"Using tscaps caption style: {st['name']}")
+
     header = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {OUT_W}
@@ -110,8 +130,8 @@ PlayResY: {OUT_H}
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,DejaVu Sans,78,&H0000EAFF,&H00FFFFFF,&H00000000,&HC0000000,-1,0,0,0,100,100,2,0,1,7,3,2,50,50,95,1
-Style: Hook,DejaVu Sans,58,&H0000EAFF,&H00FFFFFF,&H00000000,&HD0000000,-1,0,0,0,100,100,1,0,3,10,0,8,50,50,55,1
+Style: Default,{st['font']},{st['size']},{st['primary']},{st['accent']},&H00000000,&HC0000000,-1,0,0,0,100,100,1,0,1,{st['outline']},{st['shadow']},2,70,70,82,1
+Style: Hook,DejaVu Sans,54,&H0000EAFF,&H00FFFFFF,&H00000000,&HD0000000,-1,0,0,0,100,100,1,0,3,10,0,8,60,60,52,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -122,16 +142,48 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if clean_hook:
             lines.append(f"Dialogue: 1,0:00:00.00,0:00:03.20,Hook,,0,0,0,,  {clean_hook}  ")
 
-    if not skip_captions and words:
-        for idx, w in enumerate(words):
-            s_t = _fmt_ass_time(w["start"])
-            e_t = _fmt_ass_time(w["end"])
-            color = "&H0000EAFF&" if idx % 2 == 0 else "&H00FFFFFF&"
-            txt = w["word"].upper()
-            lines.append(
-                f"Dialogue: 0,{s_t},{e_t},Default,,0,0,0,,"
-                f"{{\\c{color}\\fscx90\\fscy90\\t(0,65,\\fscx115\\fscy115)}}{txt}"
-            )
+    if not skip_captions and phrases:
+        cx, cy = OUT_W // 2, OUT_H - 95
+        for ph in phrases:
+            words = ph["words"]
+            if st["upper"]:
+                words = [w.upper() for w in words]
+            # Balanced 2-line split if > 3 words (tscaps BalancedLineSplitter style)
+            if len(words) > 3:
+                mid = (len(words) + 1) // 2
+                line_words = words[:mid] + ["\\N"] + words[mid:]
+            else:
+                line_words = words
+
+            # Highlight 1 key/longest word in accent color (instead of 1-by-1)
+            real_words = [w for w in line_words if w != "\\N"]
+            key_idx = max(range(len(real_words)), key=lambda k: len(real_words[k])) if real_words else 0
+            styled_parts = []
+            w_counter = 0
+            for item in line_words:
+                if item == "\\N":
+                    styled_parts.append("\\N")
+                else:
+                    if w_counter == key_idx:
+                        styled_parts.append(f"{{\\c{st['accent']}}}{item}{{\\c{st['primary']}}}")
+                    else:
+                        styled_parts.append(item)
+                    w_counter += 1
+
+            text_body = " ".join(styled_parts).replace(" \\N ", "\\N")
+            anim_tag = ""
+            if st["anim"] == "settle" or st["anim"] == "rise":
+                anim_tag = f"{{\\move({cx},{cy+18},{cx},{cy},0,140)\\fad(120,60)}}"
+            elif st["anim"] == "flash":
+                anim_tag = "{\\blur4\\t(0,110,\\blur0)\\fad(60,40)}"
+            elif st["anim"] == "pop":
+                anim_tag = "{\\fscx92\\fscy92\\t(0,90,\\fscx104\\fscy104)\\t(90,180,\\fscx100\\fscy100)}"
+            else:
+                anim_tag = "{\\fad(140,80)}"
+
+            s_t = _fmt_ass_time(ph["start"])
+            e_t = _fmt_ass_time(ph["end"])
+            lines.append(f"Dialogue: 0,{s_t},{e_t},Default,,0,0,0,,{anim_tag}{text_body}")
 
     with open(ass_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
@@ -140,7 +192,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 def _dynamic_pro_crop(in_vid, out_vid):
     cap = cv2.VideoCapture(in_vid)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    fps = 30.0
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     writer = cv2.VideoWriter(out_vid, cv2.VideoWriter_fourcc(*"mp4v"), fps, (OUT_W, OUT_H))
@@ -177,14 +229,14 @@ def _dynamic_pro_crop(in_vid, out_vid):
                 cx = tx if scene_cut else int(0.85 * cx + 0.15 * tx)
 
         cycle = (f_idx % int(fps * 8)) / (fps * 8)
-        zoom = 1.0 + 0.07 * (cycle * 2 if cycle < 0.5 else (1 - cycle) * 2)
+        zoom = 1.0 + 0.06 * (cycle * 2 if cycle < 0.5 else (1 - cycle) * 2)
 
         if mode == "split":
             half_w = min(w // 2, int(h * (OUT_W / 2) / OUT_H))
             x1 = max(0, min(w - half_w, lx - half_w // 2))
             x2 = max(0, min(w - half_w, rx - half_w // 2))
-            left = cv2.resize(frame[:, x1:x1 + half_w], (OUT_W // 2, OUT_H))
-            right = cv2.resize(frame[:, x2:x2 + half_w], (OUT_W // 2, OUT_H))
+            left = cv2.resize(frame[:, x1:x1 + half_w], (OUT_W // 2, OUT_H), interpolation=cv2.INTER_LANCZOS4)
+            right = cv2.resize(frame[:, x2:x2 + half_w], (OUT_W // 2, OUT_H), interpolation=cv2.INTER_LANCZOS4)
             out_frame = np.hstack([left, right])
             cv2.line(out_frame, (OUT_W // 2, 0), (OUT_W // 2, OUT_H), (20, 20, 20), 4)
         else:
@@ -192,7 +244,7 @@ def _dynamic_pro_crop(in_vid, out_vid):
             ch = int(h / zoom)
             y1 = max(0, (h - ch) // 3)
             x1 = max(0, min(w - cw, cx - cw // 2))
-            out_frame = cv2.resize(frame[y1:y1 + ch, x1:x1 + cw], (OUT_W, OUT_H))
+            out_frame = cv2.resize(frame[y1:y1 + ch, x1:x1 + cw], (OUT_W, OUT_H), interpolation=cv2.INTER_LANCZOS4)
 
         writer.write(out_frame)
         f_idx += 1
@@ -204,7 +256,7 @@ def _dynamic_pro_crop(in_vid, out_vid):
 def _make_whoosh():
     _run([
         "ffmpeg", "-y", "-f", "lavfi",
-        "-i", "anoisesrc=d=0.45:c=pink:r=44100,lowpass=f=1400,afade=t=in:ss=0:d=0.2,afade=t=out:st=0.2:d=0.25,volume=0.4",
+        "-i", "anoisesrc=d=0.45:c=pink:r=44100,lowpass=f=1400,afade=t=in:ss=0:d=0.2,afade=t=out:st=0.2:d=0.25,volume=0.35",
         "_sfx_whoosh.wav"
     ])
     return "_sfx_whoosh.wav"
@@ -231,12 +283,13 @@ def _fetch_broll(keyword):
 
 def process_clip_pro(raw_path, hook_s, hook_e, body_s, body_e, hook_banner, broll_kw):
     parts, hook_dur = [], 0.0
+    # Force constant 30fps CFR on trim so video & audio stay 100% lip-synced
     if hook_e > hook_s and abs(hook_s - body_s) > 3:
-        _run(["ffmpeg", "-y", "-ss", str(hook_s), "-to", str(hook_e), "-i", raw_path, "-c:v", "libx264", "-preset", "fast", "_p1.mp4"])
+        _run(["ffmpeg", "-y", "-ss", str(hook_s), "-to", str(hook_e), "-i", raw_path, "-r", "30", "-vsync", "cfr", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-c:a", "aac", "-ar", "44100", "_p1.mp4"])
         hook_dur = _get_duration("_p1.mp4")
         parts.append("_p1.mp4")
 
-    _run(["ffmpeg", "-y", "-ss", str(body_s), "-to", str(body_e), "-i", raw_path, "-c:v", "libx264", "-preset", "fast", "_p2.mp4"])
+    _run(["ffmpeg", "-y", "-ss", str(body_s), "-to", str(body_e), "-i", raw_path, "-r", "30", "-vsync", "cfr", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-c:a", "aac", "-ar", "44100", "_p2.mp4"])
     parts.append("_p2.mp4")
 
     if len(parts) == 2:
@@ -246,23 +299,24 @@ def process_clip_pro(raw_path, hook_s, hook_e, body_s, body_e, hook_banner, brol
     else:
         os.rename("_p2.mp4", "_stitched.mp4")
 
+    # Normalize audio ONLY (NO silenceremove so lip-sync stays 100% locked!)
     _run([
         "ffmpeg", "-y", "-i", "_stitched.mp4",
-        "-af", "silenceremove=stop_periods=-1:stop_duration=0.55:stop_threshold=-35dB,loudnorm=I=-14:TP=-1.5:LRA=11",
+        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
         "-c:v", "copy", "_clean.mp4"
     ])
 
     skip_captions = _has_existing_captions("_clean.mp4")
     _dynamic_pro_crop("_clean.mp4", "_cropped.mp4")
 
-    words = []
+    phrases = []
     if not skip_captions:
         _run(["ffmpeg", "-y", "-i", "_clean.mp4", "-ar", "16000", "-ac", "1", "_clean.wav"])
         model = WhisperModel("small", device="cpu", compute_type="int8")
         segs, _ = model.transcribe("_clean.wav")
-        words = _segments_to_1by1_hinglish(list(segs))
+        phrases = _segments_to_phrases(list(segs))
 
-    ass_file = _build_ass(words, hook_banner, skip_captions)
+    ass_file = _build_tscaps_ass(phrases, hook_banner, skip_captions)
     sfx_file = _make_whoosh()
     broll = _fetch_broll(broll_kw)
 
@@ -284,13 +338,12 @@ def process_clip_pro(raw_path, hook_s, hook_e, body_s, body_e, hook_banner, brol
 
     _run([
         "ffmpeg", "-y", *inputs, "-filter_complex", vf,
-        "-map", "[v]", "-map", "[a]",
-        "-c:v", "libx264", "-crf", "23", "-preset", "medium", "-c:a", "aac", "-b:a", "160k", final_out
+        "-map", "[v]", "-map", "[a]", "-r", "30", "-shortest",
+        "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-c:a", "aac", "-b:a", "256k", final_out
     ])
 
-    # Telegram 50MB limit safety
-    if os.path.exists(final_out) and os.path.getsize(final_out) > 47 * 1024 * 1024:
-        _run(["ffmpeg", "-y", "-i", final_out, "-c:v", "libx264", "-crf", "28", "-preset", "fast", "-c:a", "copy", "_small.mp4"])
+    if os.path.exists(final_out) and os.path.getsize(final_out) > 48 * 1024 * 1024:
+        _run(["ffmpeg", "-y", "-i", final_out, "-c:v", "libx264", "-crf", "24", "-preset", "medium", "-c:a", "copy", "_small.mp4"])
         os.replace("_small.mp4", final_out)
 
     for tmp in ["_p1.mp4", "_p2.mp4", "_concat.txt", "_stitched.mp4", "_clean.mp4", "_cropped.mp4", "_clean.wav", "_sfx_whoosh.wav", "_broll.mp4", "captions.ass"]:
