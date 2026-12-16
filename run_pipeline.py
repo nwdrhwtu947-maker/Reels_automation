@@ -1,45 +1,48 @@
-import json
 import os
-from agent1_finder import find_and_download_clip, load_posted, POSTED_FILE
+import json
+import requests
+from agent1_finder import find_and_download_clip, load_posted, save_posted
 from agent2_editor import edit_video
-from agent3_uploader import publish_reel
 
 
-def save_posted(video_id):
-    posted = list(load_posted())
-    if video_id not in posted:
-        posted.append(video_id)
-    with open(POSTED_FILE, "w", encoding="utf-8") as f:
-        json.dump(posted, f, indent=2)
-
-
-def cleanup_temp_files(*paths):
-    for p in paths:
-        if p and os.path.exists(p):
-            os.remove(p)
+def send_telegram_video(video_path, caption, clip_key):
+    token = os.environ["TELEGRAM_BOT_TOKEN"]
+    chat_id = os.environ["TELEGRAM_CHAT_ID"]
+    url = f"https://api.telegram.org/bot{token}/sendVideo"
+    markup = json.dumps({
+        "inline_keyboard": [[
+            {"text": "👍 Best Clip", "callback_data": f"good:{clip_key}"},
+            {"text": "👎 Skip Topic", "callback_data": f"skip:{clip_key}"}
+        ]]
+    })
+    with open(video_path, "rb") as f:
+        r = requests.post(
+            url,
+            data={
+                "chat_id": chat_id,
+                "caption": caption[:1020],
+                "parse_mode": "HTML",
+                "reply_markup": markup
+            },
+            files={"video": f},
+            timeout=120
+        )
+    r.raise_for_status()
 
 
 def main():
-    raw_path = None
-    ready_path = None
-    try:
-        video_id, title, raw_path = find_and_download_clip()
-        ready_path, caption = edit_video(raw_path, title)
-        publish_reel(ready_path, caption)
-        save_posted(video_id)
-        print("Pipeline Complete: 1 Reel successfully published & logged!")
-    finally:
-        cleanup_temp_files(
-            raw_path,
-            ready_path,
-            "subs.srt",
-            "viral_subs.ass",
-            "audio_tmp.wav",
-            "clip_seg.mp4",
-            "cropped_9_16.mp4",
-            "tracked_noaudio.mp4",
-            "cookies.txt",
-        )
+    posted = load_posted()
+    video_id, title, raw_path = find_and_download_clip()
+    used_clips = [p.split(":")[1] for p in posted if p.startswith(f"{video_id}:")]
+
+    ready_path, caption, clip_key = edit_video(video_id, raw_path, title, used_clips)
+    send_telegram_video(ready_path, caption, clip_key)
+    save_posted(clip_key)
+
+    for f in (raw_path, ready_path):
+        if f and os.path.exists(f):
+            os.remove(f)
+    print(f"Done! Sent & saved: {clip_key}")
 
 
 if __name__ == "__main__":
