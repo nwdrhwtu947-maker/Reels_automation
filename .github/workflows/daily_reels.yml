@@ -2,11 +2,11 @@ name: Daily 5 Reels Automation
 
 on:
   schedule:
-    - cron: '30 3 * * *'   # 9:00 AM IST
-    - cron: '30 6 * * *'   # 12:00 PM IST
-    - cron: '30 9 * * *'   # 3:00 PM IST
-    - cron: '30 12 * * *'  # 6:00 PM IST
-    - cron: '30 15 * * *'  # 9:00 PM IST
+    - cron: '10 3 * * *'   # 8:40 AM IST -> ~9:00 AM tak Telegram par
+    - cron: '10 6 * * *'   # 11:40 AM IST -> ~12:00 PM tak Telegram par
+    - cron: '10 9 * * *'   # 2:40 PM IST -> ~3:00 PM tak Telegram par
+    - cron: '10 12 * * *'  # 5:40 PM IST -> ~6:00 PM tak Telegram par
+    - cron: '10 15 * * *'  # 8:40 PM IST -> ~9:00 PM tak Telegram par
   workflow_dispatch:
 
 permissions:
