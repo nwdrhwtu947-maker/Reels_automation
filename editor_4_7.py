@@ -1,17 +1,38 @@
 import os
 import re
 import json
-import glob
+import math
 import random
 import subprocess
 import requests
 import numpy as np
 import cv2
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from faster_whisper import WhisperModel
 from google import genai
-from google.genai import types
+from agent1_finder import fetch_online_bgm, fetch_online_broll
 
-OUT_W, OUT_H = 1440, 1080  # 4:3 Landscape
+OUT_W, OUT_H = 1080, 1920
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+TEMPLATES = ["3layer_stack", "gold_cursive_pair", "calligraphy_hero", "rounded_card"]
+
+MOOD_GRADES = {
+    "sad_betrayal":    "eq=contrast=1.08:saturation=0.78:brightness=-0.03,colorbalance=bs=0.06:bm=0.04",
+    "hustle_attitude": "eq=contrast=1.14:saturation=0.92:brightness=-0.02,colorbalance=rs=0.04:bs=0.05",
+    "money_business":  "eq=contrast=1.12:saturation=1.05:brightness=-0.01",
+    "deep_motivation": "eq=contrast=1.09:saturation=1.10:brightness=0.00,colorbalance=rm=0.03:gm=0.01",
+    "funny_roast":     "eq=contrast=1.06:saturation=1.18:brightness=0.02",
+}
+
+MP_DETECTOR = None
+try:
+    import mediapipe as mp
+    MP_DETECTOR = mp.solutions.face_detection.FaceDetection(
+        model_selection=1, min_detection_confidence=0.55
+    )
+except Exception:
+    MP_DETECTOR = None
 
 try:
     FACE_CASCADE = cv2.CascadeClassifier(
@@ -19,17 +40,6 @@ try:
     )
 except Exception:
     FACE_CASCADE = None
-
-TSCAPS_STYLES = [
-    {"name": "Cleo",   "font": "DejaVu Serif", "size": 50, "primary": "&H00F5F5F5&", "accent": "&H00A8E6CF&", "outline": 3, "shadow": 3, "upper": False, "anim": "settle"},
-    {"name": "Hugo",   "font": "DejaVu Sans",  "size": 52, "primary": "&H00FFFFFF&", "accent": "&H0000EAFF&", "outline": 4, "shadow": 0, "upper": True,  "anim": "flash"},
-    {"name": "Pastor", "font": "DejaVu Sans",  "size": 48, "primary": "&H0047D6E6&", "accent": "&H00FFFFFF&", "outline": 3, "shadow": 3, "upper": False, "anim": "rise"},
-    {"name": "Enzo",   "font": "DejaVu Sans",  "size": 54, "primary": "&H00FFFFFF&", "accent": "&H0000D4FF&", "outline": 6, "shadow": 2, "upper": True,  "anim": "pop"},
-    {"name": "Sara",   "font": "DejaVu Serif", "size": 52, "primary": "&H00FAF3E0&", "accent": "&H0047D6E6&", "outline": 3, "shadow": 2, "upper": False, "anim": "fade"},
-    {"name": "Milo",   "font": "DejaVu Sans",  "size": 52, "primary": "&H00FFFFFF&", "accent": "&H0000FF9D&", "outline": 6, "shadow": 3, "upper": True,  "anim": "pop"},
-    {"name": "Noor",   "font": "DejaVu Sans",  "size": 50, "primary": "&H00F0FFF4&", "accent": "&H0098FB98&", "outline": 4, "shadow": 2, "upper": False, "anim": "flash"},
-    {"name": "Vera",   "font": "DejaVu Serif", "size": 48, "primary": "&H00FFFFFF&", "accent": "&H00FFE082&", "outline": 4, "shadow": 3, "upper": False, "anim": "fade"},
-]
 
 
 def _run(cmd):
@@ -44,343 +54,238 @@ def _get_duration(path):
     return float(subprocess.check_output(cmd).decode().strip() or 10)
 
 
-def _has_existing_captions(video_path):
-    api_key = os.environ.get("GEMINI_API_KEY", "")
-    if not api_key:
-        return False
-    dur = _get_duration(video_path)
-    parts = []
-    for i, pct in enumerate((0.2, 0.5, 0.8)):
-        img = f"_chk_{i}.jpg"
-        _run(["ffmpeg", "-y", "-ss", f"{dur * pct:.2f}", "-i", video_path, "-vframes", "1", img])
-        if os.path.exists(img):
-            with open(img, "rb") as f:
-                parts.append(types.Part.from_bytes(data=f.read(), mime_type="image/jpeg"))
-            os.remove(img)
-    if not parts:
-        return False
-    client = genai.Client(api_key=api_key)
-    res = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=parts + ["Do these frames already have burned-in subtitles/captions? Reply ONLY YES or NO."]
+def _load_font(kind, size):
+    paths = {
+        "bold":    ["assets/fonts/Anton-Regular.ttf", "assets/fonts/Montserrat-Black.ttf"],
+        "heavy":   ["assets/fonts/Montserrat-Black.ttf", "assets/fonts/Anton-Regular.ttf"],
+        "cursive": ["assets/fonts/GreatVibes-Regular.ttf", "assets/fonts/PlayfairDisplay-Italic.ttf"],
+        "serif":   ["assets/fonts/PlayfairDisplay-Italic.ttf", "assets/fonts/Montserrat-Black.ttf"],
+    }
+    fallbacks = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf",
+    ]
+    for p in paths.get(kind, []) + fallbacks:
+        if os.path.exists(p):
+            try:
+                return ImageFont.truetype(p, size)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
+def _trim_dead_air(in_vid, out_vid):
+    dur = _get_duration(in_vid)
+    res = subprocess.run(
+        ["ffmpeg", "-i", in_vid, "-af", "silencedetect=noise=-32dB:d=0.45", "-f", "null", "-"],
+        capture_output=True, text=True
     )
-    return "YES" in (res.text or "").strip().upper()
+    starts = [float(x) for x in re.findall(r"silence_start:\s*([0-9.]+)", res.stderr)]
+    ends = [float(x) for x in re.findall(r"silence_end:\s*([0-9.]+)", res.stderr)]
+
+    if not starts or len(starts) > 40:
+        _run(["ffmpeg", "-y", "-i", in_vid, "-c", "copy", out_vid])
+        return
+
+    keep, cur, pad = [], 0.0, 0.08
+    for i, s in enumerate(starts):
+        e = ends[i] if i < len(ends) else dur
+        seg_end = min(dur, s + pad)
+        if seg_end - cur > 0.15:
+            keep.append((cur, seg_end))
+        cur = max(cur, e - pad)
+    if dur - cur > 0.15:
+        keep.append((cur, dur))
+
+    total_kept = sum(b - a for a, b in keep)
+    if len(keep) <= 1 or (dur - total_kept) < 1.2 or total_kept < 42:
+        _run(["ffmpeg", "-y", "-i", in_vid, "-c", "copy", out_vid])
+        return
+
+    parts, concat_in = [], ""
+    for idx, (a, b) in enumerate(keep):
+        parts.append(f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS[v{idx}]")
+        parts.append(f"[0:a]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS[a{idx}]")
+        concat_in += f"[v{idx}][a{idx}]"
+    fc = ";".join(parts) + f";{concat_in}concat=n={len(keep)}:v=1:a=1[v][a]"
+    _run([
+        "ffmpeg", "-y", "-i", in_vid, "-filter_complex", fc,
+        "-map", "[v]", "-map", "[a]", "-r", "30",
+        "-c:v", "libx264", "-crf", "16", "-preset", "fast",
+        "-c:a", "aac", "-ar", "44100", out_vid
+    ])
 
 
-def _segments_to_dual_phrases(segs):
-    """Creates dual-language phrases: Hinglish (Roman) + English translation."""
-    raw_list = [{"s": round(s.start, 2), "e": round(s.end, 2), "t": s.text.strip()} for s in segs if s.text.strip()]
-    if not raw_list:
+def _extract_caption_cards(wav_path):
+    """Word-level Whisper timestamps -> 3-6 word editorial cards in clean Roman Hinglish."""
+    model = WhisperModel("small", device="cpu", compute_type="int8")
+    segs, _ = model.transcribe(wav_path, word_timestamps=True)
+
+    raw_words = []
+    for s in segs:
+        for w in (s.words or []):
+            tok = w.word.strip()
+            if tok:
+                raw_words.append({"w": tok, "s": round(w.start, 2), "e": round(w.end, 2)})
+
+    if not raw_words:
         return []
 
+    groups, cur = [], []
+    for rw in raw_words:
+        if cur:
+            gap = rw["s"] - cur[-1]["e"]
+            if len(cur) >= 5 or gap > 0.35 or sum(len(x["w"]) for x in cur) > 26:
+                groups.append(cur)
+                cur = []
+        cur.append(rw)
+    if cur:
+        groups.append(cur)
+
+    raw_phrases = [" ".join(x["w"] for x in g) for g in groups]
+    clean_phrases = list(raw_phrases)
+
     api_key = os.environ.get("GEMINI_API_KEY", "")
-    if api_key:
-        client = genai.Client(api_key=api_key)
-        prompt = (
-            "For every object in this JSON list, add two fields using ONLY English A-Z letters "
-            "(NO Devanagari/Hindi script, NO emojis):\n"
-            "- 'hi': natural Roman Hinglish version of 't'\n"
-            "- 'en': clear, concise English translation of 't'\n"
-            "Keep 's' and 'e' unchanged. Return ONLY valid JSON array:\n"
-            + json.dumps(raw_list, ensure_ascii=False)
-        )
+    if api_key and raw_phrases:
         try:
-            res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
+            client = genai.Client(api_key=api_key)
+            prompt = (
+                "Convert each short Hindi/Hinglish phrase in this JSON array into crisp, emotional Roman Hinglish "
+                "(ONLY English A-Z letters & numbers, NO Devanagari, NO emojis). "
+                "Return ONLY a JSON array of strings of the EXACT same length:\n"
+                + json.dumps(raw_phrases, ensure_ascii=False)
+            )
+            res = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
             txt = (res.text or "").strip().strip("`")
             if txt.startswith("json"):
                 txt = txt[4:].strip()
             parsed = json.loads(txt)
-            if isinstance(parsed, list) and len(parsed) == len(raw_list):
-                raw_list = parsed
+            if isinstance(parsed, list) and len(parsed) == len(raw_phrases):
+                clean_phrases = [str(x) for x in parsed]
         except Exception as e:
-            print("Dual caption fallback:", e)
+            print("Caption Hinglish fallback:", e)
 
-    phrases = []
-    for item in raw_list:
-        hi_clean = re.sub(r"[^A-Za-z0-9'?!., -]", "", str(item.get("hi") or item.get("t", ""))).strip()
-        en_clean = re.sub(r"[^A-Za-z0-9'?!., -]", "", str(item.get("en") or "")).strip()
-        hi_tokens = [w for w in hi_clean.split() if w]
-        en_tokens = [w for w in en_clean.split() if w]
-        if not hi_tokens:
+    cards = []
+    for g, txt in zip(groups, clean_phrases):
+        clean = re.sub(r"[^A-Za-z0-9'?!., -]", "", txt).strip()
+        words = [w for w in clean.split() if w]
+        if not words:
             continue
-
-        s_t, e_t = float(item["s"]), float(item["e"])
-        chunk_size = 6
-        total_chunks = max(1, (len(hi_tokens) + chunk_size - 1) // chunk_size)
-        dur_per_chunk = (e_t - s_t) / total_chunks
-        en_per_chunk = max(1, (len(en_tokens) + total_chunks - 1) // total_chunks) if en_tokens else 0
-
-        for c_idx in range(total_chunks):
-            hi_sub = hi_tokens[c_idx * chunk_size:(c_idx + 1) * chunk_size]
-            en_sub = en_tokens[c_idx * en_per_chunk:(c_idx + 1) * en_per_chunk] if en_per_chunk else []
-            cs = s_t + c_idx * dur_per_chunk
-            ce = min(e_t, cs + dur_per_chunk)
-            phrases.append({
-                "hi_words": hi_sub,
-                "en_text": " ".join(en_sub),
-                "start": cs,
-                "end": ce
-            })
-    return phrases
+        cards.append({
+            "words": words,
+            "start": g[0]["s"],
+            "end": max(g[-1]["e"], g[0]["s"] + 0.35),
+        })
+    return cards
 
 
-def _fmt_ass_time(sec):
-    h = int(sec // 3600)
-    m = int((sec % 3600) // 60)
-    s = int(sec % 60)
-    cs = int((sec - int(sec)) * 100)
-    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+def _draw_glow_text(canvas, text, cx, y, font, fill_rgba, glow_rgba, glow_radius=12):
+    """Renders text with real After-Effects style soft outer glow + crisp shadow."""
+    w, h = canvas.size
+    tmp = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tmp)
+    bbox = d.textbbox((0, 0), text, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    x = int(cx - tw / 2)
+
+    # Outer glow layer
+    glow_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow_layer)
+    gd.text((x, y), text, font=font, fill=glow_rgba)
+    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(glow_radius))
+    canvas.alpha_composite(glow_layer)
+
+    # Crisp drop shadow + main text
+    d.text((x + 3, y + 4), text, font=font, fill=(0, 0, 0, 210))
+    d.text((x, y), text, font=font, fill=fill_rgba)
+    canvas.alpha_composite(tmp)
+    return th
 
 
-def _build_dual_tscaps_ass(phrases, hook_banner, skip_captions, ass_path="captions.ass"):
-    st = random.choice(TSCAPS_STYLES)
-    print(f"Using dual tscaps style: {st['name']}")
+def _render_caption_card_rgba(words, template, box_w=1000, box_h=380):
+    """Generates a 3-layer multi-font glowing caption RGBA image (cached once per phrase)."""
+    img = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+    cx = box_w // 2
 
-    header = f"""[Script Info]
-ScriptType: v4.00+
-PlayResX: {OUT_W}
-PlayResY: {OUT_H}
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Hinglish,{st['font']},{st['size']},{st['primary']},{st['accent']},&H00000000,&HC0000000,-1,0,0,0,100,100,1,0,1,{st['outline']},{st['shadow']},2,70,70,118,1
-Style: English,DejaVu Sans,34,&H00E8E8E8&,&H00FFFFFF&,&H00000000,&HB0000000,0,1,0,0,100,100,0,0,1,3,1,2,80,80,58,1
-Style: Hook,DejaVu Sans,54,&H0000EAFF,&H00FFFFFF,&H00000000,&HD0000000,-1,0,0,0,100,100,1,0,3,10,0,8,60,60,52,1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-    lines = [header]
-    if hook_banner:
-        clean_hook = re.sub(r"[^A-Za-z0-9'?!., -]", "", hook_banner).upper().strip()
-        if clean_hook:
-            lines.append(f"Dialogue: 2,0:00:00.00,0:00:03.20,Hook,,0,0,0,,  {clean_hook}  ")
-
-    if not skip_captions and phrases:
-        cx, cy = OUT_W // 2, OUT_H - 130
-        for ph in phrases:
-            words = ph["hi_words"]
-            if st["upper"]:
-                words = [w.upper() for w in words]
-
-            key_idx = max(range(len(words)), key=lambda k: len(words[k])) if words else 0
-            styled_parts = [
-                f"{{\\c{st['accent']}}}{item}{{\\c{st['primary']}}}" if idx == key_idx else item
-                for idx, item in enumerate(words)
-            ]
-            hi_body = " ".join(styled_parts)
-
-            if st["anim"] in ("settle", "rise"):
-                anim_tag = f"{{\\move({cx},{cy+16},{cx},{cy},0,140)\\fad(120,60)}}"
-            elif st["anim"] == "flash":
-                anim_tag = "{\\blur4\\t(0,110,\\blur0)\\fad(60,40)}"
-            elif st["anim"] == "pop":
-                anim_tag = "{\\fscx92\\fscy92\\t(0,90,\\fscx104\\fscy104)\\t(90,180,\\fscx100\\fscy100)}"
-            else:
-                anim_tag = "{\\fad(140,80)}"
-
-            s_t = _fmt_ass_time(ph["start"])
-            e_t = _fmt_ass_time(ph["end"])
-            lines.append(f"Dialogue: 1,{s_t},{e_t},Hinglish,,0,0,0,,{anim_tag}{hi_body}")
-
-            en_text = ph.get("en_text", "").strip()
-            if en_text and en_text.lower() != " ".join(ph["hi_words"]).lower():
-                lines.append(f"Dialogue: 0,{s_t},{e_t},English,,0,0,0,,{{\\fad(120,60)}}{en_text}")
-
-    with open(ass_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
-    return ass_path
-
-
-def _dynamic_pro_crop(in_vid, out_vid):
-    cap = cv2.VideoCapture(in_vid)
-    fps = 30.0
-    w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    writer = cv2.VideoWriter(out_vid, cv2.VideoWriter_fourcc(*"mp4v"), fps, (OUT_W, OUT_H))
-
-    base_crop_w = min(w, int(h * (OUT_W / OUT_H)))
-    prev_gray = None
-    mode, cx, lx, rx = "single", w // 2, w // 4, (3 * w) // 4
-    f_idx = 0
-
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        scene_cut = prev_gray is not None and np.mean(cv2.absdiff(gray, prev_gray)) > 20.0
-        prev_gray = gray
-
-        if FACE_CASCADE is not None and (f_idx % 10 == 0 or scene_cut):
-            small = cv2.resize(gray, (0, 0), fx=0.5, fy=0.5)
-            faces = FACE_CASCADE.detectMultiScale(small, 1.15, 5, minSize=(30, 30))
-            if len(faces) >= 2:
-                faces = sorted(faces, key=lambda b: b[0])
-                f1, f2 = faces[0], faces[-1]
-                if abs((f2[0] - f1[0]) * 2) > w * 0.28:
-                    mode = "split"
-                    lx = int((f1[0] + f1[2] / 2) * 2)
-                    rx = int((f2[0] + f2[2] / 2) * 2)
-                else:
-                    mode = "single"
-                    cx = int((f1[0] + f1[2] / 2) * 2)
-            elif len(faces) == 1:
-                mode = "single"
-                tx = int((faces[0][0] + faces[0][2] / 2) * 2)
-                cx = tx if scene_cut else int(0.85 * cx + 0.15 * tx)
-
-        cycle = (f_idx % int(fps * 8)) / (fps * 8)
-        zoom = 1.0 + 0.06 * (cycle * 2 if cycle < 0.5 else (1 - cycle) * 2)
-
-        if mode == "split":
-            half_w = min(w // 2, int(h * (OUT_W / 2) / OUT_H))
-            x1 = max(0, min(w - half_w, lx - half_w // 2))
-            x2 = max(0, min(w - half_w, rx - half_w // 2))
-            left = cv2.resize(frame[:, x1:x1 + half_w], (OUT_W // 2, OUT_H), interpolation=cv2.INTER_LANCZOS4)
-            right = cv2.resize(frame[:, x2:x2 + half_w], (OUT_W // 2, OUT_H), interpolation=cv2.INTER_LANCZOS4)
-            out_frame = np.hstack([left, right])
-            cv2.line(out_frame, (OUT_W // 2, 0), (OUT_W // 2, OUT_H), (20, 20, 20), 4)
+    if template == "3layer_stack":
+        # Top: small cursive | Middle: HUGE glowing bold | Bottom: small clean italic serif
+        if len(words) >= 4:
+            top_txt = " ".join(words[:2]).title()
+            mid_txt = " ".join(words[2:-1]).upper()
+            bot_txt = words[-1].lower()
+        elif len(words) == 3:
+            top_txt, mid_txt, bot_txt = words[0].title(), words[1].upper(), words[2].lower()
+        elif len(words) == 2:
+            top_txt, mid_txt, bot_txt = words[0].title(), words[1].upper(), ""
         else:
-            cw = int(base_crop_w / zoom)
-            ch = int(h / zoom)
-            y1 = max(0, (h - ch) // 3)
-            x1 = max(0, min(w - cw, cx - cw // 2))
-            out_frame = cv2.resize(frame[y1:y1 + ch, x1:x1 + cw], (OUT_W, OUT_H), interpolation=cv2.INTER_LANCZOS4)
+            top_txt, mid_txt, bot_txt = "", words[0].upper(), ""
 
-        writer.write(out_frame)
-        f_idx += 1
+        y = 25
+        if top_txt:
+            y += _draw_glow_text(img, top_txt, cx, y, _load_font("cursive", 58), (245, 245, 245, 255), (255, 255, 255, 110), 6) + 8
+        y += _draw_glow_text(img, mid_txt, cx, y, _load_font("bold", 104), (255, 216, 77, 255), (255, 180, 0, 190), 16) + 12
+        if bot_txt:
+            _draw_glow_text(img, bot_txt, cx, y, _load_font("serif", 46), (235, 235, 235, 245), (0, 0, 0, 150), 5)
 
-    cap.release()
-    writer.release()
+    elif template == "gold_cursive_pair":
+        # Top: Bold Glowing Gold ALL CAPS | Bottom: Crisp White Cursive
+        mid = max(1, (len(words) + 1) // 2)
+        top_txt = " ".join(words[:mid]).upper()
+        bot_txt = " ".join(words[mid:]).title()
+        y = 55
+        y += _draw_glow_text(img, top_txt, cx, y, _load_font("heavy", 80), (255, 214, 64, 255), (255, 175, 0, 185), 14) + 16
+        if bot_txt:
+            _draw_glow_text(img, bot_txt, cx, y, _load_font("cursive", 76), (255, 255, 255, 255), (255, 255, 255, 130), 8)
 
+    elif template == "calligraphy_hero":
+        # Normal words in crisp white sans + 1 longest power word in HUGE glowing gold calligraphy
+        hero_idx = max(range(len(words)), key=lambda i: len(words[i]))
+        hero = words[hero_idx].title()
+        before = " ".join(words[:hero_idx]).upper()
+        after = " ".join(words[hero_idx + 1:]).upper()
+        y = 22
+        if before:
+            y += _draw_glow_text(img, before, cx, y, _load_font("heavy", 44), (245, 245, 245, 255), (255, 255, 255, 90), 5) + 4
+        y += _draw_glow_text(img, hero, cx, y, _load_font("cursive", 122), (255, 215, 70, 255), (255, 170, 0, 200), 16) + 6
+        if after:
+            _draw_glow_text(img, after, cx, y, _load_font("serif", 44), (230, 230, 230, 245), (0, 0, 0, 140), 5)
 
-def _make_whoosh():
-    _run([
-        "ffmpeg", "-y", "-f", "lavfi",
-        "-i", "anoisesrc=d=0.45:c=pink:r=44100,lowpass=f=1400,afade=t=in:ss=0:d=0.2,afade=t=out:st=0.2:d=0.25,volume=0.45",
-        "_sfx_whoosh.wav"
-    ])
-    return "_sfx_whoosh.wav"
+    else:  # rounded_card minimal editorial
+        mid = max(1, len(words) // 2)
+        line1 = " ".join(words[:mid]).upper()
+        line2 = " ".join(words[mid:]).title()
+        y = 50
+        y += _draw_glow_text(img, line1, cx, y, _load_font("heavy", 68), (255, 255, 255, 255), (255, 255, 255, 120), 10) + 14
+        if line2:
+            _draw_glow_text(img, line2, cx, y, _load_font("serif", 64), (255, 215, 80, 255), (255, 180, 0, 160), 12)
 
-
-def _get_or_make_bgm(duration):
-    """Uses assets/bgm/*.mp3 if available, otherwise generates a soft cinematic ambient pad."""
-    local_tracks = glob.glob("assets/bgm/*.mp3") + glob.glob("assets/bgm/*.wav")
-    if local_tracks:
-        track = random.choice(local_tracks)
-        _run([
-            "ffmpeg", "-y", "-stream_loop", "-1", "-i", track,
-            "-t", f"{duration:.2f}", "-af", "volume=0.10,afade=t=in:d=1.2,afade=t=out:st=" + f"{max(0, duration-2):.2f}:d=2",
-            "_bgm.wav"
-        ])
-        return "_bgm.wav"
-
-    # Built-in warm ambient drone (royalty-free, zero copyright)
-    _run([
-        "ffmpeg", "-y", "-f", "lavfi",
-        "-i", f"aevalsrc=0.03*sin(2*PI*110*t)+0.02*sin(2*PI*164.81*t)+0.015*sin(2*PI*220*t):d={duration:.2f}:s=44100",
-        "-af", f"lowpass=f=420,afade=t=in:d=1.5,afade=t=out:st={max(0, duration-2):.2f}:d=2",
-        "_bgm.wav"
-    ])
-    return "_bgm.wav"
-
-
-def _fetch_broll(keyword):
-    key = os.environ.get("PEXELS_API_KEY", "").strip()
-    if not key or not keyword:
-        return None
-    try:
-        r = requests.get(
-            f"https://api.pexels.com/videos/search?query={keyword}&per_page=1",
-            headers={"Authorization": key}, timeout=10
-        ).json()
-        files = r.get("videos", [{}])[0].get("video_files", [])
-        if files:
-            with open("_broll.mp4", "wb") as f:
-                f.write(requests.get(files[0]["link"], timeout=15).content)
-            return "_broll.mp4"
-    except Exception:
-        pass
-    return None
+    return np.array(img)
 
 
-def process_clip_pro(raw_path, hook_s, hook_e, body_s, body_e, hook_banner, broll_kw):
-    hook_dur = 0.0
-    use_hook = hook_e > hook_s and abs(hook_s - body_s) > 3
+def _render_badge_rgba(text, font_kind, size, fill=(255, 255, 255, 195), glow=(255, 215, 70, 140), box_w=960, box_h=150):
+    img = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+    _draw_glow_text(img, text, box_w // 2, 22, _load_font(font_kind, size), fill, glow, 10)
+    return np.array(img)
 
-    _run(["ffmpeg", "-y", "-ss", str(body_s), "-to", str(body_e), "-i", raw_path, "-r", "30", "-vsync", "cfr", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-c:a", "aac", "-ar", "44100", "_p2.mp4"])
 
-    if use_hook:
-        _run(["ffmpeg", "-y", "-ss", str(hook_s), "-to", str(hook_e), "-i", raw_path, "-r", "30", "-vsync", "cfr", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-c:a", "aac", "-ar", "44100", "_p1.mp4"])
-        hook_dur = _get_duration("_p1.mp4")
-        offset = max(0.0, hook_dur - 0.35)
-        # Smooth crossfade transition + audio crossfade at hook-to-body cut
-        _run([
-            "ffmpeg", "-y", "-i", "_p1.mp4", "-i", "_p2.mp4",
-            "-filter_complex",
-            f"[0:v][1:v]xfade=transition=smoothleft:duration=0.35:offset={offset:.2f}[v];"
-            f"[0:a][1:a]acrossfade=d=0.35:c1=tri:c2=tri[a]",
-            "-map", "[v]", "-map", "[a]", "-r", "30",
-            "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-c:a", "aac", "-ar", "44100",
-            "_stitched.mp4"
-        ])
-    else:
-        os.rename("_p2.mp4", "_stitched.mp4")
+def _alpha_blit(frame_bgr, overlay_rgba, x, y, opacity=1.0):
+    """Fast localized alpha blend (BGR frame + RGBA overlay)."""
+    if opacity <= 0.01:
+        return
+    oh, ow = overlay_rgba.shape[:2]
+    fh, fw = frame_bgr.shape[:2]
+    x1, y1 = max(0, x), max(0, y)
+    x2, y2 = min(fw, x + ow), min(fh, y + oh)
+    if x2 <= x1 or y2 <= y1:
+        return
 
-    _run([
-        "ffmpeg", "-y", "-i", "_stitched.mp4",
-        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
-        "-c:v", "copy", "_clean.mp4"
-    ])
+    ov = overlay_rgba[y1 - y:y2 - y, x1 - x:x2 - x]
+    alpha = (ov[:, :, 3:4].astype(np.float32) / 255.0) * opacity
+    ov_bgr = ov[:, :, [2, 1, 0]].astype(np.float32)
+    roi = frame_bgr[y1:y2, x1:x2].astype(np.float32)
+    frame_bgr[y1:y2, x1:x2] = (ov_bgr * alpha + roi * (1.0 - alpha)).astype(np.uint8)
 
-    total_dur = _get_duration("_clean.mp4")
-    skip_captions = _has_existing_captions("_clean.mp4")
-    _dynamic_pro_crop("_clean.mp4", "_cropped.mp4")
 
-    phrases = []
-    if not skip_captions:
-        _run(["ffmpeg", "-y", "-i", "_clean.mp4", "-ar", "16000", "-ac", "1", "_clean.wav"])
-        model = WhisperModel("small", device="cpu", compute_type="int8")
-        segs, _ = model.transcribe("_clean.wav")
-        phrases = _segments_to_dual_phrases(list(segs))
-
-    ass_file = _build_dual_tscaps_ass(phrases, hook_banner, skip_captions)
-    sfx_file = _make_whoosh()
-    bgm_file = _get_or_make_bgm(total_dur)
-    broll = _fetch_broll(broll_kw)
-
-    grade = "eq=contrast=1.08:saturation=1.18:brightness=0.01,unsharp=5:5:0.7:5:5:0.0"
-    flash = f",eq=brightness=0.28:enable='between(t,{max(0, hook_dur-0.18):.2f},{hook_dur+0.05:.2f})'" if hook_dur > 0.5 else ""
-    fade = (
-        ",drawbox=x=0:y=ih*0.68:w=iw:h=ih*0.10:color=black@0.15:t=fill"
-        ",drawbox=x=0:y=ih*0.78:w=iw:h=ih*0.11:color=black@0.38:t=fill"
-        ",drawbox=x=0:y=ih*0.89:w=iw:h=ih*0.11:color=black@0.62:t=fill"
-    )
-
-    sfx_delay_ms = int(max(0, hook_dur - 0.35) * 1000)
-    final_out = "final_reel.mp4"
-    audio_mix = f"[2:a]adelay={sfx_delay_ms}|{sfx_delay_ms}[sfx];[1:a][sfx][3:a]amix=inputs=3:duration=first:weights=1 0.8 0.25[a]"
-
-    if broll:
-        vf = f"[0:v][4:v]overlay=0:0:enable='between(t,8,10.5)'[ov];[ov]{grade}{flash}{fade},ass={ass_file}[v];{audio_mix}"
-        inputs = ["-i", "_cropped.mp4", "-i", "_clean.mp4", "-i", sfx_file, "-i", bgm_file, "-i", broll]
-    else:
-        vf = f"[0:v]{grade}{flash}{fade},ass={ass_file}[v];{audio_mix}"
-        inputs = ["-i", "_cropped.mp4", "-i", "_clean.mp4", "-i", sfx_file, "-i", bgm_file]
-
-    _run([
-        "ffmpeg", "-y", *inputs, "-filter_complex", vf,
-        "-map", "[v]", "-map", "[a]", "-r", "30", "-shortest",
-        "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-c:a", "aac", "-b:a", "256k", final_out
-    ])
-
-    if os.path.exists(final_out) and os.path.getsize(final_out) > 48 * 1024 * 1024:
-        _run(["ffmpeg", "-y", "-i", final_out, "-c:v", "libx264", "-crf", "24", "-preset", "medium", "-c:a", "copy", "_small.mp4"])
-        os.replace("_small.mp4", final_out)
-
-    for tmp in ["_p1.mp4", "_p2.mp4", "_stitched.mp4", "_clean.mp4", "_cropped.mp4", "_clean.wav", "_sfx_whoosh.wav", "_bgm.wav", "_broll.mp4", "captions.ass"]:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-    return final_out
-    
+def _detect_faces(frame, w, h):
+    centers = []
+    if MP_DET
