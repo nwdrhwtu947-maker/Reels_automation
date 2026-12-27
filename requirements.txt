@@ -2,6 +2,10 @@ yt-dlp
 google-genai
 faster-whisper
 opencv-python-headless
+mediapipe
+Pillow
 numpy
 requests
 python-dotenv
+google-api-python-client
+google-auth-oauthlib
