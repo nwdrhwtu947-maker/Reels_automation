@@ -1,0 +1,59 @@
+name: Telegram Approval, 5-Slot Queue & Auto Upload
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - uses: denoland/setup-deno@v2
+
+      - name: Install FFmpeg & Pro Fonts
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fontconfig
+          mkdir -p assets/fonts
+          curl -sSL -o assets/fonts/Montserrat-Black.ttf https://github.com/JulietaUla/Montserrat/raw/master/fonts/ttf/Montserrat-Black.ttf
+          curl -sSL -o assets/fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf
+          curl -sSL -o assets/fonts/GreatVibes-Regular.ttf https://github.com/google/fonts/raw/main/ofl/greatvibes/GreatVibes-Regular.ttf
+          curl -sSL -o assets/fonts/PlayfairDisplay-Italic.ttf https://github.com/google/fonts/raw/main/ofl/playfairdisplay/PlayfairDisplay-Italic%5Bwght%5D.ttf
+          fc-cache -f assets/fonts
+
+      - name: Install Dependencies
+        run: pip install -r requirements.txt
+
+      - name: Process Approvals & Prime-Time Queue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python approval_worker.py
+
+      - name: Sync State & Stats
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add pending_reels.json tg_state.json performance_stats.json 2>/dev/null || true
+          git diff --staged --quiet || (git commit -m "Sync approval queue & stats" && git pull --rebase origin main && git push)
