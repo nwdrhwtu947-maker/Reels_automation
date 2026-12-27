@@ -3,6 +3,7 @@ import re
 import json
 import math
 import random
+import tempfile
 import subprocess
 import requests
 import numpy as np
@@ -188,14 +189,12 @@ def _draw_glow_text(canvas, text, cx, y, font, fill_rgba, glow_rgba, glow_radius
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
     x = int(cx - tw / 2)
 
-    # Outer glow layer
     glow_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow_layer)
     gd.text((x, y), text, font=font, fill=glow_rgba)
     glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(glow_radius))
     canvas.alpha_composite(glow_layer)
 
-    # Crisp drop shadow + main text
     d.text((x + 3, y + 4), text, font=font, fill=(0, 0, 0, 210))
     d.text((x, y), text, font=font, fill=fill_rgba)
     canvas.alpha_composite(tmp)
@@ -208,7 +207,6 @@ def _render_caption_card_rgba(words, template, box_w=1000, box_h=380):
     cx = box_w // 2
 
     if template == "3layer_stack":
-        # Top: small cursive | Middle: HUGE glowing bold | Bottom: small clean italic serif
         if len(words) >= 4:
             top_txt = " ".join(words[:2]).title()
             mid_txt = " ".join(words[2:-1]).upper()
@@ -228,7 +226,6 @@ def _render_caption_card_rgba(words, template, box_w=1000, box_h=380):
             _draw_glow_text(img, bot_txt, cx, y, _load_font("serif", 46), (235, 235, 235, 245), (0, 0, 0, 150), 5)
 
     elif template == "gold_cursive_pair":
-        # Top: Bold Glowing Gold ALL CAPS | Bottom: Crisp White Cursive
         mid = max(1, (len(words) + 1) // 2)
         top_txt = " ".join(words[:mid]).upper()
         bot_txt = " ".join(words[mid:]).title()
@@ -238,54 +235,7 @@ def _render_caption_card_rgba(words, template, box_w=1000, box_h=380):
             _draw_glow_text(img, bot_txt, cx, y, _load_font("cursive", 76), (255, 255, 255, 255), (255, 255, 255, 130), 8)
 
     elif template == "calligraphy_hero":
-        # Normal words in crisp white sans + 1 longest power word in HUGE glowing gold calligraphy
         hero_idx = max(range(len(words)), key=lambda i: len(words[i]))
         hero = words[hero_idx].title()
         before = " ".join(words[:hero_idx]).upper()
-        after = " ".join(words[hero_idx + 1:]).upper()
-        y = 22
-        if before:
-            y += _draw_glow_text(img, before, cx, y, _load_font("heavy", 44), (245, 245, 245, 255), (255, 255, 255, 90), 5) + 4
-        y += _draw_glow_text(img, hero, cx, y, _load_font("cursive", 122), (255, 215, 70, 255), (255, 170, 0, 200), 16) + 6
-        if after:
-            _draw_glow_text(img, after, cx, y, _load_font("serif", 44), (230, 230, 230, 245), (0, 0, 0, 140), 5)
-
-    else:  # rounded_card minimal editorial
-        mid = max(1, len(words) // 2)
-        line1 = " ".join(words[:mid]).upper()
-        line2 = " ".join(words[mid:]).title()
-        y = 50
-        y += _draw_glow_text(img, line1, cx, y, _load_font("heavy", 68), (255, 255, 255, 255), (255, 255, 255, 120), 10) + 14
-        if line2:
-            _draw_glow_text(img, line2, cx, y, _load_font("serif", 64), (255, 215, 80, 255), (255, 180, 0, 160), 12)
-
-    return np.array(img)
-
-
-def _render_badge_rgba(text, font_kind, size, fill=(255, 255, 255, 195), glow=(255, 215, 70, 140), box_w=960, box_h=150):
-    img = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
-    _draw_glow_text(img, text, box_w // 2, 22, _load_font(font_kind, size), fill, glow, 10)
-    return np.array(img)
-
-
-def _alpha_blit(frame_bgr, overlay_rgba, x, y, opacity=1.0):
-    """Fast localized alpha blend (BGR frame + RGBA overlay)."""
-    if opacity <= 0.01:
-        return
-    oh, ow = overlay_rgba.shape[:2]
-    fh, fw = frame_bgr.shape[:2]
-    x1, y1 = max(0, x), max(0, y)
-    x2, y2 = min(fw, x + ow), min(fh, y + oh)
-    if x2 <= x1 or y2 <= y1:
-        return
-
-    ov = overlay_rgba[y1 - y:y2 - y, x1 - x:x2 - x]
-    alpha = (ov[:, :, 3:4].astype(np.float32) / 255.0) * opacity
-    ov_bgr = ov[:, :, [2, 1, 0]].astype(np.float32)
-    roi = frame_bgr[y1:y2, x1:x2].astype(np.float32)
-    frame_bgr[y1:y2, x1:x2] = (ov_bgr * alpha + roi * (1.0 - alpha)).astype(np.uint8)
-
-
-def _detect_faces(frame, w, h):
-    centers = []
-    if MP_DET
+        after = " ".join(words
