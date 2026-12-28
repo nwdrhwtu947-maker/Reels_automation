@@ -129,5 +129,52 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "9dedd3ca": {
+    "clip_key": "EOikDa1Yuho:14150",
+    "asset_name": "reel_9dedd3ca.mp4",
+    "cover_asset": "cover_9dedd3ca.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation-/releases/download/pending-reels/reel_9dedd3ca.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation-/releases/download/pending-reels/cover_9dedd3ca.jpg",
+    "caption": "Peyush Bansal on building a 1000 Cr bet during COVID! 🚀 #shorts\n\nJab sab kuch band tha, tab Peyush Bansal ne kya bada risk liya? Listen to this insane business mindset! 🔥\n\nCredit: Raj Shamani\n#peyushbansal #lenskart #businessmindset #startupindia #entrepreneurship #rajshamani",
+    "tg_caption": "🔥 <b>Peyush Bansal on building a 1000 Cr bet during COVID! 🚀 #shorts</b>\n🎙️ Raj Shamani | 🎭 money_business | ⭐ 92/100\n\nJab sab kuch band tha, tab Peyush Bansal ne kya bada risk liya? Listen to this insane business mindset! 🔥\n💬 <i>First Comment:</i> Aapki nazar mein sabse bada risk kya hai business mein? Let me know in comments! 👇",
+    "first_comment": "Aapki nazar mein sabse bada risk kya hai business mein? Let me know in comments! 👇",
+    "meta": {
+      "creator": "Raj Shamani",
+      "video_id": "EOikDa1Yuho",
+      "title": "Peyush Bansal On Startup, IPO, Business, Money & India | Lenskart | FO604 Raj Shamani",
+      "mood": "money_business",
+      "virality_score": 92,
+      "hook_start": 14170,
+      "hook_end": 14194,
+      "body_start": 14150,
+      "body_end": 14235,
+      "hook_text": "COVID mein 1000 crore ki factory!",
+      "cover_hook": "COVETED CRAZY BET",
+      "bgm_query": "success motivational dark trap instrumental bgm hip hop",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "wolf of wall street money rain scene cinematic"
+        },
+        {
+          "offset": 22,
+          "duration": 3,
+          "query": "elon musk tesla factory robotics assembly line"
+        },
+        {
+          "offset": 45,
+          "duration": 4,
+          "query": "business shark tank epic reaction meme"
+        }
+      ],
+      "seo_title": "Peyush Bansal on building a 1000 Cr bet during COVID! 🚀 #shorts",
+      "seo_caption": "Jab sab kuch band tha, tab Peyush Bansal ne kya bada risk liya? Listen to this insane business mindset! 🔥",
+      "first_comment": "Aapki nazar mein sabse bada risk kya hai business mein? Let me know in comments! 👇",
+      "hashtags": "#peyushbansal #lenskart #businessmindset #startupindia #entrepreneurship #rajshamani"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
