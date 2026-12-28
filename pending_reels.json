@@ -87,5 +87,47 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "c0de0d72": {
+    "clip_key": "YbxWWcTuzHc:3310",
+    "asset_name": "reel_c0de0d72.mp4",
+    "cover_asset": "cover_c0de0d72.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation-/releases/download/pending-reels/reel_c0de0d72.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation-/releases/download/pending-reels/cover_c0de0d72.jpg",
+    "caption": "India's Biggest AI Danger! 🚨 #shorts #ai #india\n\nWhat happens when an entire nation depends on foreign AI servers? A chilling reality check by IISc Professor.\n\nCredit: Dostcast\n#ai #iisc #podcast #india #tech #future",
+    "tg_caption": "🔥 <b>India's Biggest AI Danger! 🚨 #shorts #ai #india</b>\n🎙️ Dostcast | 🎭 sad_betrayal | ⭐ 92/100\n\nWhat happens when an entire nation depends on foreign AI servers? A chilling reality check by IISc Professor.\n💬 <i>First Comment:</i> Agree or disagree with this? Let us know in the comments! 🤖👇",
+    "first_comment": "Agree or disagree with this? Let us know in the comments! 🤖👇",
+    "meta": {
+      "creator": "Dostcast",
+      "video_id": "YbxWWcTuzHc",
+      "title": "IISc Professor on Claude, China, and Who Will Control India's AI | Dostcast w/ Prof. Prathosh",
+      "mood": "sad_betrayal",
+      "virality_score": 92,
+      "hook_start": 3326,
+      "hook_end": 3332,
+      "body_start": 3310,
+      "body_end": 3375,
+      "hook_text": "CONTROLLED BY AI GIANTS",
+      "cover_hook": "AI GULAMI?",
+      "bgm_query": "sad slowed reverb instrumental bgm dark aesthetic",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "dystopian city cinematic aesthetic dark"
+        },
+        {
+          "offset": 25,
+          "duration": 3,
+          "query": "digital surveillance cyber matrix glitch effect"
+        }
+      ],
+      "seo_title": "India's Biggest AI Danger! 🚨 #shorts #ai #india",
+      "seo_caption": "What happens when an entire nation depends on foreign AI servers? A chilling reality check by IISc Professor.",
+      "first_comment": "Agree or disagree with this? Let us know in the comments! 🤖👇",
+      "hashtags": "#ai #iisc #podcast #india #tech #future"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
