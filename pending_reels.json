@@ -176,5 +176,52 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "eb3ddf3e": {
+    "clip_key": "1CAUfFNLDP8:608",
+    "asset_name": "reel_eb3ddf3e.mp4",
+    "cover_asset": "cover_eb3ddf3e.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation-/releases/download/pending-reels/reel_eb3ddf3e.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation-/releases/download/pending-reels/cover_eb3ddf3e.jpg",
+    "caption": "Goa's Darkest History You Never Knew! 🤯\n\nPortuguese rule mein halat aisi thi ki wedding card tak check hote the! Watch the untold brutal history of Goa 🏝️\n\nCredit: Abhi and Niyu\n#goa #history #facts #podcast #abhiandniyu #trending",
+    "tg_caption": "🔥 <b>Goa's Darkest History You Never Knew! 🤯</b>\n🎙️ Abhi and Niyu | 🎭 funny_roast | ⭐ 92/100\n\nPortuguese rule mein halat aisi thi ki wedding card tak check hote the! Watch the untold brutal history of Goa 🏝️\n💬 <i>First Comment:</i> Did you know about this dark history of Goa? Let us know in comments! 💀👇",
+    "first_comment": "Did you know about this dark history of Goa? Let us know in comments! 💀👇",
+    "meta": {
+      "creator": "Abhi and Niyu",
+      "video_id": "1CAUfFNLDP8",
+      "title": "Dark history of Goa's temples | Abhi and Niyu",
+      "mood": "funny_roast",
+      "virality_score": 92,
+      "hook_start": 643,
+      "hook_end": 649,
+      "body_start": 608,
+      "body_end": 680,
+      "hook_text": "Even your matchbox was checked!",
+      "cover_hook": "BRUTAL PORTUGUESE TORTURE",
+      "bgm_query": "dark techno bass boosted instrumental attitude bgm",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "shocked meme reaction green screen"
+        },
+        {
+          "offset": 22,
+          "duration": 3,
+          "query": "dark cinematic horror suspense background"
+        },
+        {
+          "offset": 45,
+          "duration": 3,
+          "query": "funny crying laughing meme face"
+        }
+      ],
+      "seo_title": "Goa's Darkest History You Never Knew! 🤯",
+      "seo_caption": "Portuguese rule mein halat aisi thi ki wedding card tak check hote the! Watch the untold brutal history of Goa 🏝️",
+      "first_comment": "Did you know about this dark history of Goa? Let us know in comments! 💀👇",
+      "hashtags": "#goa #history #facts #podcast #abhiandniyu #trending"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
