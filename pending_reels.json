@@ -223,5 +223,47 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "8104e20f": {
+    "clip_key": "32IShClAn3w:1125",
+    "asset_name": "reel_8104e20f.mp4",
+    "cover_asset": "cover_8104e20f.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation-/releases/download/pending-reels/reel_8104e20f.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation-/releases/download/pending-reels/cover_8104e20f.jpg",
+    "caption": "The Viking Mindset ft. Ranveer Allahbadia #shorts\n\nHarsh weather shapes hard people. The raw unfiltered reality of living by nature's rules in Norway.\n\nCredit: BeerBiceps\n#beerbiceps #norway #mindset #motivation #viking #finland #travel",
+    "tg_caption": "🔥 <b>The Viking Mindset ft. Ranveer Allahbadia #shorts</b>\n🎙️ BeerBiceps | 🎭 deep_motivation | ⭐ 88/100\n\nHarsh weather shapes hard people. The raw unfiltered reality of living by nature's rules in Norway.\n💬 <i>First Comment:</i> Would you survive in this extreme weather? 🥶🏔️",
+    "first_comment": "Would you survive in this extreme weather? 🥶🏔️",
+    "meta": {
+      "creator": "BeerBiceps",
+      "video_id": "32IShClAn3w",
+      "title": "Life of Rahi - Romantic Europe Vlog ♥️ | EP 08",
+      "mood": "deep_motivation",
+      "virality_score": 88,
+      "hook_start": 1130,
+      "hook_end": 1144,
+      "body_start": 1125,
+      "body_end": 1200,
+      "hook_text": "Be honest to who you are",
+      "cover_hook": "VIKING MINDSET",
+      "bgm_query": "interstellar slowed reverb epic instrumental bgm",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "epic norway fjords cinematic drone shot"
+        },
+        {
+          "offset": 25,
+          "duration": 3,
+          "query": "viking warrior aesthetic cinematic dark edit"
+        }
+      ],
+      "seo_title": "The Viking Mindset ft. Ranveer Allahbadia #shorts",
+      "seo_caption": "Harsh weather shapes hard people. The raw unfiltered reality of living by nature's rules in Norway.",
+      "first_comment": "Would you survive in this extreme weather? 🥶🏔️",
+      "hashtags": "#beerbiceps #norway #mindset #motivation #viking #finland #travel"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
