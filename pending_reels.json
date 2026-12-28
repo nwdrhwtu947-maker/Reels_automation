@@ -45,5 +45,47 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "a1c201e0": {
+    "clip_key": "mVg05XIFpv4:3963",
+    "asset_name": "reel_a1c201e0.mp4",
+    "cover_asset": "cover_a1c201e0.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation-/releases/download/pending-reels/reel_a1c201e0.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation-/releases/download/pending-reels/cover_a1c201e0.jpg",
+    "caption": "Tripura Sundari Temple Mystery ft. Akshat Gupta | RealHit #shorts\n\nAkshat Gupta reveals the jaw-dropping secret of Tripura Sundari Temple! 😱🔥\n\nCredit: RealHit\n#akshatgupta #tripurasundari #mystery #realhit #podcast #shorts",
+    "tg_caption": "🔥 <b>Tripura Sundari Temple Mystery ft. Akshat Gupta | RealHit #shorts</b>\n🎙️ RealHit | 🎭 hustle_attitude | ⭐ 92/100\n\nAkshat Gupta reveals the jaw-dropping secret of Tripura Sundari Temple! 😱🔥\n💬 <i>First Comment:</i> Ye mystery sach me mind blowing hai! 🤯 Aapko kya lagta hai? 👇",
+    "first_comment": "Ye mystery sach me mind blowing hai! 🤯 Aapko kya lagta hai? 👇",
+    "meta": {
+      "creator": "RealHit",
+      "video_id": "mVg05XIFpv4",
+      "title": "Alternate Bharat in Pakistan, Tripura Sundari Mystery & Karma Ft. Akshat Gupta | RealHit",
+      "mood": "hustle_attitude",
+      "virality_score": 92,
+      "hook_start": 3970,
+      "hook_end": 3975,
+      "body_start": 3963,
+      "body_end": 4040,
+      "hook_text": "ASLI KALI MAA KI UNGLI!",
+      "cover_hook": "TRIPURA SUNDARI MYSTERY",
+      "bgm_query": "dark techno bass boosted instrumental attitude bgm",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "mysterious ancient temple spooky cinematic"
+        },
+        {
+          "offset": 35,
+          "duration": 3,
+          "query": "dark mystery revelation reaction meme"
+        }
+      ],
+      "seo_title": "Tripura Sundari Temple Mystery ft. Akshat Gupta | RealHit #shorts",
+      "seo_caption": "Akshat Gupta reveals the jaw-dropping secret of Tripura Sundari Temple! 😱🔥",
+      "first_comment": "Ye mystery sach me mind blowing hai! 🤯 Aapko kya lagta hai? 👇",
+      "hashtags": "#akshatgupta #tripurasundari #mystery #realhit #podcast #shorts"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
