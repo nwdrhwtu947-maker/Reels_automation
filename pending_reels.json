@@ -265,5 +265,52 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "d292c4dd": {
+    "clip_key": "TsaqQncyIp0:47",
+    "asset_name": "reel_d292c4dd.mp4",
+    "cover_asset": "cover_d292c4dd.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_d292c4dd.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_d292c4dd.jpg",
+    "caption": "Jab US kare toh masterstroke, India kare toh... 💀 #shorts\n\nAmerica khud attack kare toh peace lectures, aur India kare toh lecture shuru! 🤷‍♂️ Double standards at its peak.\n\nCredit: Abhi and Niyu\n#abhiniyu #politics #america #india #roast #reels",
+    "tg_caption": "🔥 <b>Jab US kare toh masterstroke, India kare toh... 💀 #shorts</b>\n🎙️ Abhi and Niyu | 🎭 funny_roast | ⭐ 92/100\n\nAmerica khud attack kare toh peace lectures, aur India kare toh lecture shuru! 🤷‍♂️ Double standards at its peak.\n💬 <i>First Comment:</i> Bhai logic ki aisi taisi ho gayi yahan toh 😂👇",
+    "first_comment": "Bhai logic ki aisi taisi ho gayi yahan toh 😂👇",
+    "meta": {
+      "creator": "Abhi and Niyu",
+      "video_id": "TsaqQncyIp0",
+      "title": "Trump attacked Cuba, but why? | Abhi and Niyu",
+      "mood": "funny_roast",
+      "virality_score": 92,
+      "hook_start": 60,
+      "hook_end": 65,
+      "body_start": 47,
+      "body_end": 114,
+      "hook_text": "US VS INDIA DOUBLE STANDARDS",
+      "cover_hook": "DOUBLE STANDARDS!",
+      "bgm_query": "funny desi meme sound effect instrumental attitude bgm slowed",
+      "broll_moments": [
+        {
+          "offset": 15,
+          "duration": 3,
+          "query": "laughing meme green screen reaction"
+        },
+        {
+          "offset": 32,
+          "duration": 3,
+          "query": "shocked american bald eagle meme"
+        },
+        {
+          "offset": 55,
+          "duration": 3,
+          "query": "sarcastic clapping leonardo dicaprio meme"
+        }
+      ],
+      "seo_title": "Jab US kare toh masterstroke, India kare toh... 💀 #shorts",
+      "seo_caption": "America khud attack kare toh peace lectures, aur India kare toh lecture shuru! 🤷‍♂️ Double standards at its peak.",
+      "first_comment": "Bhai logic ki aisi taisi ho gayi yahan toh 😂👇",
+      "hashtags": "#abhiniyu #politics #america #india #roast #reels"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
