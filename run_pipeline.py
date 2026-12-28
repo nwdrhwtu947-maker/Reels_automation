@@ -26,6 +26,26 @@ def save_pending(data):
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
+def _probe_video_info(video_path):
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=width,height:format=duration",
+                "-of", "json", video_path,
+            ],
+            text=True, timeout=20,
+        )
+        info = json.loads(out)
+        st = (info.get("streams") or [{}])[0]
+        w = int(st.get("width") or 1080)
+        h = int(st.get("height") or 1920)
+        dur = float((info.get("format") or {}).get("duration") or 60)
+        return w, h, max(dur, 1.0)
+    except Exception:
+        return 1080, 1920, 60.0
+
+
 def upload_release_assets(video_path, cover_path, reel_id):
     repo = os.environ["GITHUB_REPOSITORY"]
     vid_asset = f"reel_{reel_id}.mp4"
@@ -52,20 +72,25 @@ def upload_release_assets(video_path, cover_path, reel_id):
 
 
 def _make_telegram_preview(video_path, reel_id):
-    """Creates a fast lightweight preview (<15 MB) for Telegram only. Full HD stays on GitHub Release."""
+    """Sends original HD if <= 36 MB; otherwise encodes a sharp 720p/1080p copy safely under Telegram's 50 MB limit."""
     size_mb = os.path.getsize(video_path) / (1024 * 1024)
-    if size_mb <= 18:
+    if size_mb <= 36:
         return video_path, False
+
+    _, _, dur = _probe_video_info(video_path)
+    target_mb = 35
+    v_kbps = max(1200, min(2800, int((target_mb * 8192) / dur - 128)))
+    scale = "1080:1920" if v_kbps >= 2100 else "720:1280"
 
     preview_path = f"_tg_preview_{reel_id}.mp4"
     try:
         subprocess.run(
             [
                 "ffmpeg", "-y", "-i", video_path,
-                "-vf", "scale=540:960:flags=fast_bilinear,format=yuv420p",
-                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
-                "-maxrate", "900k", "-bufsize", "1800k",
-                "-c:a", "aac", "-b:a", "96k",
+                "-vf", f"scale={scale}:flags=lanczos,format=yuv420p",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                "-maxrate", f"{v_kbps}k", "-bufsize", f"{v_kbps * 2}k",
+                "-c:a", "aac", "-b:a", "128k",
                 "-movflags", "+faststart", preview_path,
             ],
             check=True,
@@ -73,10 +98,11 @@ def _make_telegram_preview(video_path, reel_id):
             stderr=subprocess.PIPE,
         )
         if os.path.exists(preview_path) and os.path.getsize(preview_path) > 0:
-            print(f"Telegram preview ready: {os.path.getsize(preview_path) / (1024 * 1024):.2f} MB (HD was {size_mb:.2f} MB)")
+            p_mb = os.path.getsize(preview_path) / (1024 * 1024)
+            print(f"Telegram HD preview ready ({scale}, {v_kbps}k): {p_mb:.2f} MB (original was {size_mb:.2f} MB)")
             return preview_path, True
     except Exception as e:
-        print("Preview compress skipped, using original:", e)
+        print("HD preview encode skipped, using original:", e)
     return video_path, False
 
 
@@ -94,6 +120,7 @@ def send_telegram_approval(video_path, tg_caption, reel_id, vid_url=None, cover_
     })
 
     send_path, is_temp = _make_telegram_preview(video_path, reel_id)
+    w, h, _ = _probe_video_info(send_path)
     try:
         for attempt in range(1, 4):
             try:
@@ -103,6 +130,8 @@ def send_telegram_approval(video_path, tg_caption, reel_id, vid_url=None, cover_
                     "parse_mode": "HTML",
                     "reply_markup": markup,
                     "supports_streaming": "true",
+                    "width": str(w),
+                    "height": str(h),
                 }
                 with open(send_path, "rb") as f:
                     r = requests.post(
