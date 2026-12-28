@@ -127,7 +127,6 @@ def send_telegram_approval(video_path, tg_caption, reel_id, vid_url=None, cover_
                 if attempt < 3:
                     time.sleep(5 * attempt)
 
-        # Fallback: send cover photo or message with HD link + same approval buttons so job never fails
         fallback_text = f"{tg_caption[:850]}\n\n🎬 HD Video: {vid_url}" if vid_url else tg_caption[:1000]
         if cover_path and os.path.exists(cover_path):
             with open(cover_path, "rb") as f:
