@@ -359,5 +359,52 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "397ca9ce": {
+    "clip_key": "FooIE_R_SHg:1230",
+    "asset_name": "reel_397ca9ce.mp4",
+    "cover_asset": "cover_397ca9ce.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_397ca9ce.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_397ca9ce.jpg",
+    "caption": "Could India Build Its Own Dubai? 🏙️ | Nikhil Kamath & Balaji Srinivasan\n\nWhat happens when Indians build a city of the future? Absolute game changer! 🚀\n\nCredit: Nikhil Kamath\n#nikhilkamath #balajisrinivasan #dubai #startupcity #india #future #podcast #mindset",
+    "tg_caption": "🔥 <b>Could India Build Its Own Dubai? 🏙️ | Nikhil Kamath & Balaji Srinivasan</b>\n🎙️ Nikhil Kamath | 🎭 hustle_attitude | ⭐ 92/100\n\nWhat happens when Indians build a city of the future? Absolute game changer! 🚀\n💬 <i>First Comment:</i> Aisa city India mein hona chahiye ya nahi? Let us know in comments! 👇",
+    "first_comment": "Aisa city India mein hona chahiye ya nahi? Let us know in comments! 👇",
+    "meta": {
+      "creator": "Nikhil Kamath",
+      "video_id": "FooIE_R_SHg",
+      "title": "Could India Build Its Own Dubai? | Nikhil Kamath x Balaji Srinivasan",
+      "mood": "hustle_attitude",
+      "virality_score": 92,
+      "hook_start": 1239,
+      "hook_end": 1243,
+      "body_start": 1230,
+      "body_end": 1322,
+      "hook_text": "Kya India banayega apna Dubai?",
+      "cover_hook": "NEW DUBAI",
+      "bgm_query": "powerful slow reverb attitude hip hop instrumental bgm indian",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "dubai skyline luxury cinematic drone shot"
+        },
+        {
+          "offset": 25,
+          "duration": 3,
+          "query": "wealthy indian businessmen walking modern city aesthetic"
+        },
+        {
+          "offset": 50,
+          "duration": 3,
+          "query": "futuristic smart city night lights cinematic"
+        }
+      ],
+      "seo_title": "Could India Build Its Own Dubai? 🏙️ | Nikhil Kamath & Balaji Srinivasan",
+      "seo_caption": "What happens when Indians build a city of the future? Absolute game changer! 🚀",
+      "first_comment": "Aisa city India mein hona chahiye ya nahi? Let us know in comments! 👇",
+      "hashtags": "#nikhilkamath #balajisrinivasan #dubai #startupcity #india #future #podcast #mindset"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
