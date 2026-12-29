@@ -448,5 +448,52 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "0293f274": {
+    "clip_key": "mVg05XIFpv4:379",
+    "asset_name": "reel_0293f274.mp4",
+    "cover_asset": "cover_0293f274.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_0293f274.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_0293f274.jpg",
+    "caption": "Jab Pakistan Mein Hua India Ka World Cup Match! 🤯\n\nAkshat Gupta ne sunai ek aisi alternate history jo aapka dimaag hila kar rakh degi! 🚨\n\nCredit: RealHit\n#akshatgupta #podcast #alternatehistory #pakistan #india #mindblown #realhit",
+    "tg_caption": "🔥 <b>Jab Pakistan Mein Hua India Ka World Cup Match! 🤯</b>\n🎙️ RealHit | 🎭 money_business | ⭐ 93/100\n\nAkshat Gupta ne sunai ek aisi alternate history jo aapka dimaag hila kar rakh degi! 🚨\n💬 <i>First Comment:</i> Aapke hisaab se agar aisa sach me hota toh kya hota? 🤔👇",
+    "first_comment": "Aapke hisaab se agar aisa sach me hota toh kya hota? 🤔👇",
+    "meta": {
+      "creator": "RealHit",
+      "video_id": "mVg05XIFpv4",
+      "title": "Alternate Bharat in Pakistan, Tripura Sundari Mystery & Karma Ft. Akshat Gupta | RealHit",
+      "mood": "money_business",
+      "virality_score": 93,
+      "hook_start": 381,
+      "hook_end": 397,
+      "body_start": 379,
+      "body_end": 445,
+      "hook_text": "IND-PAK Match In Karachi?",
+      "cover_hook": "ALTERNATE PAKISTAN",
+      "bgm_query": "dark techno thriller suspense instrumental slowed reverb",
+      "broll_moments": [
+        {
+          "offset": 2,
+          "duration": 3,
+          "query": "pakistan flag aerial drone cinematic dark"
+        },
+        {
+          "offset": 15,
+          "duration": 3,
+          "query": "cricket stadium packed crowd shouting india"
+        },
+        {
+          "offset": 38,
+          "duration": 3,
+          "query": "shocked meme reaction bollywood cinematic"
+        }
+      ],
+      "seo_title": "Jab Pakistan Mein Hua India Ka World Cup Match! 🤯",
+      "seo_caption": "Akshat Gupta ne sunai ek aisi alternate history jo aapka dimaag hila kar rakh degi! 🚨",
+      "first_comment": "Aapke hisaab se agar aisa sach me hota toh kya hota? 🤔👇",
+      "hashtags": "#akshatgupta #podcast #alternatehistory #pakistan #india #mindblown #realhit"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
