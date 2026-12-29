@@ -406,5 +406,47 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "34580e92": {
+    "clip_key": "32IShClAn3w:1186",
+    "asset_name": "reel_34580e92.mp4",
+    "cover_asset": "cover_34580e92.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_34580e92.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_34580e92.jpg",
+    "caption": "Norway की खतरनाक ठंड! 🥶🇳🇴 #shorts\n\nNorwegian fjords की biting wind में हालत खराब! Watch till the end. ❄️\n\nCredit: BeerBiceps\n#norway #travelvlog #europe #beerbiceps #ranveeralhabhia #shorts",
+    "tg_caption": "🔥 <b>Norway की खतरनाक ठंड! 🥶🇳🇴 #shorts</b>\n🎙️ BeerBiceps | 🎭 sad_betrayal | ⭐ 86/100\n\nNorwegian fjords की biting wind में हालत खराब! Watch till the end. ❄️\n💬 <i>First Comment:</i> Aisi extreme weather mein survive kar paoge kya? 🥶👇",
+    "first_comment": "Aisi extreme weather mein survive kar paoge kya? 🥶👇",
+    "meta": {
+      "creator": "BeerBiceps",
+      "video_id": "32IShClAn3w",
+      "title": "Life of Rahi - Romantic Europe Vlog ♥️ | EP 08",
+      "mood": "sad_betrayal",
+      "virality_score": 86,
+      "hook_start": 1228,
+      "hook_end": 1234,
+      "body_start": 1186,
+      "body_end": 1243,
+      "hook_text": "ओह गॉड! उड़ जाएगी...",
+      "cover_hook": "HARSH NORWAY WINDS",
+      "bgm_query": "arijit singh style sad slowed reverb instrumental bgm",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 4,
+          "query": "extreme storm wind cinematic drone shot"
+        },
+        {
+          "offset": 30,
+          "duration": 4,
+          "query": "frozen ocean waves cinematic drone aesthetic"
+        }
+      ],
+      "seo_title": "Norway की खतरनाक ठंड! 🥶🇳🇴 #shorts",
+      "seo_caption": "Norwegian fjords की biting wind में हालत खराब! Watch till the end. ❄️",
+      "first_comment": "Aisi extreme weather mein survive kar paoge kya? 🥶👇",
+      "hashtags": "#norway #travelvlog #europe #beerbiceps #ranveeralhabhia #shorts"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
