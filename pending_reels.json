@@ -542,5 +542,52 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "8041f871": {
+    "clip_key": "C4VIsUxa5lI:6380",
+    "asset_name": "reel_8041f871.mp4",
+    "cover_asset": "cover_8041f871.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_8041f871.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_8041f871.jpg",
+    "caption": "Jab Startup Fail Ho Jaye, Tab Kya Hota Hai? 💔 | Nikhil Kamath Podcast\n\nJab sab kuch doob jata hai aur log apka mazak udate hain, tab ek founder kaise uthta hai? Real talk on entrepreneurship failure.\n\nCredit: Nikhil Kamath\n#nikhilkamath #startup #motivation #entrepreneur #hindipodcast #mindset",
+    "tg_caption": "🔥 <b>Jab Startup Fail Ho Jaye, Tab Kya Hota Hai? 💔 | Nikhil Kamath Podcast</b>\n🎙️ Nikhil Kamath | 🎭 deep_motivation | ⭐ 95/100\n\nJab sab kuch doob jata hai aur log apka mazak udate hain, tab ek founder kaise uthta hai? Real talk on entrepreneurship failure.\n💬 <i>First Comment:</i> Aapke hisaab se sabse bada darr kya hai? Failure ya logo ka kya kehna? 👇",
+    "first_comment": "Aapke hisaab se sabse bada darr kya hai? Failure ya logo ka kya kehna? 👇",
+    "meta": {
+      "creator": "Nikhil Kamath",
+      "video_id": "C4VIsUxa5lI",
+      "title": "Who Are You Without the Company You Built? | WTF is the Other Side of Entrepreneurship?",
+      "mood": "deep_motivation",
+      "virality_score": 95,
+      "hook_start": 6386,
+      "hook_end": 6390,
+      "body_start": 6380,
+      "body_end": 6509,
+      "hook_text": "Jab sab kuch chin jata hai...",
+      "cover_hook": "SHIKHAR SE GIRE",
+      "bgm_query": "emotional hindi piano slowed reverb instrumental bgm inspiring",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "wolf of wall street emotional failure cinematic"
+        },
+        {
+          "offset": 25,
+          "duration": 4,
+          "query": "empty office late night aesthetic cinematic"
+        },
+        {
+          "offset": 55,
+          "duration": 3,
+          "query": "success comeback cinematic dark aesthetic edit"
+        }
+      ],
+      "seo_title": "Jab Startup Fail Ho Jaye, Tab Kya Hota Hai? 💔 | Nikhil Kamath Podcast",
+      "seo_caption": "Jab sab kuch doob jata hai aur log apka mazak udate hain, tab ek founder kaise uthta hai? Real talk on entrepreneurship failure.",
+      "first_comment": "Aapke hisaab se sabse bada darr kya hai? Failure ya logo ka kya kehna? 👇",
+      "hashtags": "#nikhilkamath #startup #motivation #entrepreneur #hindipodcast #mindset"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
