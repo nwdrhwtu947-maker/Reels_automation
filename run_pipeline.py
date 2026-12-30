@@ -183,9 +183,12 @@ def main():
     candidates = find_podcast_candidates(max_candidates=3)
     res = select_and_edit_reel(candidates)
 
+    from media_policy import require_rights
+    require_rights(res["meta"]["video_id"])
     reel_id = uuid.uuid4().hex[:8]
     vid_asset, cov_asset, vid_url, cov_url = upload_release_assets(res["video_path"], res["cover_path"], reel_id)
     item = {
+        "source_only": True,
         "clip_key": res["clip_key"],
         "asset_name": vid_asset,
         "cover_asset": cov_asset,
