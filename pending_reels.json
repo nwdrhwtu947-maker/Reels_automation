@@ -720,5 +720,53 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "80273b6d": {
+    "clip_key": "h4gO_Jzrjc0:4",
+    "asset_name": "reel_80273b6d.mp4",
+    "cover_asset": "cover_80273b6d.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_80273b6d.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_80273b6d.jpg",
+    "caption": "Why India's New Trade Deals Could Make Us Poor by 2027? 🚨\n\nAre these massive trade deals a blessing or a trap for India's economy? Watch till the end to know the reality! 📉🇮🇳\n\nCredit: Abhi and Niyu\n#economics #abhiniyu #trade #india #business #finance #reels",
+    "tg_caption": "🔥 <b>Why India's New Trade Deals Could Make Us Poor by 2027? 🚨</b>\n🎙️ Abhi and Niyu | 🎭 money_business | ⭐ 92/100\n\nAre these massive trade deals a blessing or a trap for India's economy? Watch till the end to know the reality! 📉🇮🇳\n💬 <i>First Comment:</i> Aapko kya lagta hai, yeh trade deals faydemand hain ya nuksan دہायक? Let us know in the comments! 👇",
+    "first_comment": "Aapko kya lagta hai, yeh trade deals faydemand hain ya nuksan دہायक? Let us know in the comments! 👇",
+    "meta": {
+      "creator": "Abhi and Niyu",
+      "video_id": "h4gO_Jzrjc0",
+      "title": "How Trade Deals can be dangerous | Abhi and Niyu",
+      "mood": "money_business",
+      "virality_score": 92,
+      "hook_start": 4,
+      "hook_end": 10,
+      "body_start": 4,
+      "body_end": 78,
+      "hook_text": "भारत 2027 में गरीब बनेगा?",
+      "cover_hook": "2027 में गरीब?",
+      "bgm_query": "succession theme slow reverb instrumental money business",
+      "broll_moments": [
+        {
+          "offset": 9,
+          "duration": 3,
+          "query": "stock market crash red graph downward cinematic"
+        },
+        {
+          "offset": 32,
+          "duration": 4,
+          "query": "narendra modi donald trump handshake news montage"
+        },
+        {
+          "offset": 60,
+          "duration": 3,
+          "query": "luxury german car showroom bmw audi cinematic"
+        }
+      ],
+      "seo_title": "Why India's New Trade Deals Could Make Us Poor by 2027? 🚨",
+      "seo_caption": "Are these massive trade deals a blessing or a trap for India's economy? Watch till the end to know the reality! 📉🇮🇳",
+      "first_comment": "Aapko kya lagta hai, yeh trade deals faydemand hain ya nuksan دہायक? Let us know in the comments! 👇",
+      "hashtags": "#economics #abhiniyu #trade #india #business #finance #reels",
+      "caption_preset": "2"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
