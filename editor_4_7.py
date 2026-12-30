@@ -11,15 +11,13 @@ import requests
 import numpy as np
 import cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-from faster_whisper import WhisperModel
-from google import genai
+from gl_motion import Motion, choose, names
 
 
 OUT_W, OUT_H = 1080, 1920
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
-# Samsaam-inspired 3D Glow & Flow caption templates
-TEMPLATES = ["aura_glow_flow", "shamani_3d_gold", "cyan_kinetic_flow", "editorial_glass_card"]
+TEMPLATES = names()
 
 MOOD_GRADES = {
     "sad_betrayal":    "eq=contrast=1.08:saturation=0.80:brightness=-0.02,colorbalance=bs=0.05:bm=0.03",
@@ -29,50 +27,6 @@ MOOD_GRADES = {
     "funny_roast":     "eq=contrast=1.05:saturation=1.15:brightness=0.02",
 }
 
-TEMPLATE_PALETTES = {
-    "aura_glow_flow": {
-        "active_fill": (255, 218, 68, 255),
-        "active_glow": (255, 170, 0, 215),
-        "normal_fill": (248, 248, 250, 255),
-        "normal_glow": (255, 255, 255, 95),
-        "depth_color": (18, 12, 0, 235),
-        "font": "bold",
-        "size": 86,
-        "accent_font": "cursive",
-    },
-    "shamani_3d_gold": {
-        "active_fill": (255, 205, 45, 255),
-        "active_glow": (255, 145, 0, 225),
-        "normal_fill": (255, 255, 255, 255),
-        "normal_glow": (200, 220, 255, 85),
-        "depth_color": (15, 10, 0, 240),
-        "font": "heavy",
-        "size": 80,
-        "accent_font": "serif",
-    },
-    "cyan_kinetic_flow": {
-        "active_fill": (80, 235, 255, 255),
-        "active_glow": (0, 175, 255, 220),
-        "normal_fill": (245, 250, 255, 255),
-        "normal_glow": (180, 230, 255, 90),
-        "depth_color": (0, 18, 32, 240),
-        "font": "heavy",
-        "size": 82,
-        "accent_font": "bold",
-    },
-    "editorial_glass_card": {
-        "active_fill": (255, 225, 95, 255),
-        "active_glow": (255, 185, 20, 200),
-        "normal_fill": (255, 255, 255, 255),
-        "normal_glow": (255, 255, 255, 80),
-        "depth_color": (10, 10, 14, 235),
-        "font": "heavy",
-        "size": 76,
-        "accent_font": "serif",
-    },
-}
-
-MP_DETECTOR = None
 try:
     import mediapipe as mp
     MP_DETECTOR = mp.solutions.face_detection.FaceDetection(
@@ -174,6 +128,7 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
     Word-level Whisper timestamps -> 3-5 word flow cards with exact per-word start/end times,
     plus a clean sentence-end timestamp so the reel never cuts off mid-sentence.
     """
+    from faster_whisper import WhisperModel
     model = WhisperModel("base", device="cpu", compute_type="int8")
     segs, _ = model.transcribe(wav_path, word_timestamps=True)
 
@@ -203,13 +158,13 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
                     best_pause = t_end + 0.25
         sentence_end = best_punct or best_pause
 
-    # Group into 3-4 word flow cards (breaking cleanly on punctuation or pauses)
+    # Group into 2-3 word flow cards (breaking cleanly on punctuation or pauses)
     groups, cur = [], []
     for rw in raw_words:
         if cur:
             gap = rw["s"] - cur[-1]["e"]
             prev_punct = bool(re.search(r"[.?!।,]$", cur[-1]["w"]))
-            if len(cur) >= 4 or gap > 0.38 or prev_punct or sum(len(x["w"]) for x in cur) > 22:
+            if len(cur) >= 3 or gap > 0.38 or prev_punct or sum(len(x["w"]) for x in cur) > 22:
                 groups.append(cur)
                 cur = []
         cur.append(rw)
@@ -222,6 +177,7 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
     api_key = os.environ.get("GEMINI_API_KEY", "")
     if api_key and raw_phrases:
         try:
+            from google import genai
             client = genai.Client(api_key=api_key)
             prompt = (
                 "Convert each short Hindi/Hinglish phrase in this JSON array into crisp, emotional Roman Hinglish "
@@ -307,87 +263,6 @@ def _render_3d_glow_word_sprite(text, font, fill_rgba, glow_rgba, depth_rgba, gl
     canvas.alpha_composite(fg)
 
     return np.array(canvas), tw, th, pad
-
-
-def _build_flow_card_sprites(card, template):
-    """
-    Pre-renders per-word 3D glow sprites (normal + active) and computes clean 1-or-2 line layout
-    so the frame loop can animate smooth Samsaam-style word-by-word flow at high speed.
-    """
-    pal = TEMPLATE_PALETTES.get(template, TEMPLATE_PALETTES["aura_glow_flow"])
-    font = _load_font(pal["font"], pal["size"])
-    word_items = card["words"]
-
-    sprites = []
-    for wi in word_items:
-        txt = wi["w"].upper()
-        norm_rgba, tw, th, pad = _render_3d_glow_word_sprite(
-            txt, font, pal["normal_fill"], pal["normal_glow"], pal["depth_color"], glow_radius=10
-        )
-        act_rgba, _, _, _ = _render_3d_glow_word_sprite(
-            txt, font, pal["active_fill"], pal["active_glow"], pal["depth_color"], glow_radius=16
-        )
-        sprites.append({
-            "s": wi["s"],
-            "e": wi["e"],
-            "norm": norm_rgba,
-            "act": act_rgba,
-            "tw": tw,
-            "th": th,
-            "pad": pad,
-        })
-
-    # Split into 1 or 2 balanced lines within max_line_w = 880px
-    gap_x = 24
-    max_line_w = 880
-    lines, cur_line, cur_w = [], [], 0
-    for sp in sprites:
-        add_w = sp["tw"] + (gap_x if cur_line else 0)
-        if cur_line and (cur_w + add_w > max_line_w or len(cur_line) >= 3):
-            lines.append((cur_line, cur_w))
-            cur_line, cur_w = [sp], sp["tw"]
-        else:
-            cur_line.append(sp)
-            cur_w += add_w
-    if cur_line:
-        lines.append((cur_line, cur_w))
-
-    # Compute target (x, y) on 1080x1920 canvas (centered around y=1410)
-    line_h = int(pal["size"] * 1.28)
-    total_h = len(lines) * line_h
-    base_y = 1410 - total_h // 2
-
-    placed = []
-    for li, (ln_items, ln_w) in enumerate(lines):
-        cx = (OUT_W - ln_w) // 2
-        cy = base_y + li * line_h
-        for sp in ln_items:
-            placed.append({
-                "s": sp["s"],
-                "e": sp["e"],
-                "norm": sp["norm"],
-                "act": sp["act"],
-                "x": cx - sp["pad"],
-                "y": cy - sp["pad"],
-            })
-            cx += sp["tw"] + gap_x
-
-    # Optional subtle dark glass pill behind editorial_glass_card
-    bg_pill = None
-    if template == "editorial_glass_card" and lines:
-        pw = min(960, max(w for _, w in lines) + 90)
-        ph = total_h + 64
-        pill_img = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
-        pd = ImageDraw.Draw(pill_img)
-        pd.rounded_rectangle([(0, 0), (pw - 1, ph - 1)], radius=34, fill=(10, 12, 18, 155), outline=(255, 255, 255, 55), width=2)
-        bg_pill = (np.array(pill_img), (OUT_W - pw) // 2, base_y - 30)
-
-    return {
-        "start": card["start"],
-        "end": card["end"],
-        "words": placed,
-        "bg_pill": bg_pill,
-    }
 
 
 def _render_badge_rgba(text, font_kind, size, fill=(255, 255, 255, 240), glow=(255, 200, 50, 180), box_w=960, box_h=150):
@@ -666,8 +541,8 @@ def _save_cover_image(frame_bgr, cover_hook, watermark, cover_path):
         font = _load_font("bold", 114)
         for idx, line in enumerate(lines):
             is_last = (idx == len(lines) - 1)
-            fill = (255, 215, 70, 255) if is_last else (255, 255, 255, 255)
-            glow = (255, 170, 0, 210) if is_last else (255, 255, 255, 120)
+            fill = (100, 238, 255, 255) if is_last else (255, 255, 255, 255)
+            glow = (80, 165, 255, 210) if is_last else (255, 255, 255, 120)
             sp, tw, th, pad = _render_3d_glow_word_sprite(line, font, fill, glow, (15, 10, 0, 235), glow_radius=16)
             sp_img = Image.fromarray(sp, mode="RGBA")
             base.alpha_composite(sp_img, ((OUT_W - sp.shape[1]) // 2, y - pad))
@@ -693,7 +568,8 @@ def process_clip_pro(
     hook_text="",
     cover_hook="",
     broll_moments=None,
-    watermark="GL",
+    watermark=None,
+    timed_cards=None,
     template_override=None,
 ):
     """
@@ -706,7 +582,7 @@ def process_clip_pro(
     if mood not in MOOD_GRADES:
         mood = "deep_motivation"
 
-    template = template_override if template_override in TEMPLATES else random.choice(TEMPLATES)
+    template = template_override or choose(mood, body_s)
     # External B-roll and music are disabled for source-only renders.
 
     out_dir = "output"
@@ -747,8 +623,8 @@ def process_clip_pro(
             assembled_vid = body_trim
 
         # Extract word-level timestamps & snap end to sentence boundary
-        cards = []
-        try:
+        cards = timed_cards or []
+        if timed_cards is None:
             _run([
                 "ffmpeg", "-y", "-i", assembled_vid,
                 "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav_path
@@ -761,22 +637,16 @@ def process_clip_pro(
                 _cut_segment(assembled_vid, 0.0, sent_end, snapped_vid)
                 assembled_vid = snapped_vid
                 cards = [c for c in cards if c["start"] < sent_end]
-        except Exception as e:
-            print("Caption/sentence-snap fallback:", e)
-
-        flow_cards = []
-        for c in cards:
-            try:
-                flow_cards.append(_build_flow_card_sprites(c, template))
-            except Exception as e:
-                print("Flow card build skip:", e)
+        if not cards:
+            raise ValueError("No timed words. Review transcription before rendering.")
+        flow_cards = cards
 
         hook_badge = None
         clean_hook = re.sub(r"[^A-Za-z0-9'?!., -]", "", (hook_text or "")).strip()[:44]
         if clean_hook:
             hook_badge = _render_badge_rgba(
                 clean_hook.upper(), "heavy", 54,
-                fill=(255, 255, 255, 250), glow=(255, 190, 35, 200)
+                fill=(255, 255, 255, 250), glow=(75, 175, 255, 200)
             )
 
         wm_badge = None
@@ -807,6 +677,7 @@ def process_clip_pro(
         cap = cv2.VideoCapture(assembled_vid)
         from media_policy import encode_args
         master = os.path.splitext(video_path)[0] + "_UHD.mp4"
+        motion = Motion(template)
         ffmpeg_pipe = subprocess.Popen([
             "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo",
             "-pix_fmt", "bgr24", "-s", "2160x3840", "-r", f"{fps:.3f}",
@@ -843,30 +714,12 @@ def process_clip_pro(
                         opacity=max(0.0, min(in_p, out_op))
                     )
 
-                # Samsaam-style Word-by-Word Flow + 3D Aura Glow captions
-                while card_idx < len(flow_cards) and t > flow_cards[card_idx]["end"] + 0.05:
+                while card_idx < len(flow_cards) and t >= flow_cards[card_idx]["end"]:
                     card_idx += 1
-                if card_idx < len(flow_cards):
-                    fc_item = flow_cards[card_idx]
-                    cs, ce = fc_item["start"], fc_item["end"]
-                    if (cs - 0.04) <= t <= (ce + 0.05):
-                        card_out = min(1.0, (ce + 0.05 - t) / 0.10) if t > (ce - 0.05) else 1.0
-                        if fc_item["bg_pill"] is not None:
-                            pill_rgba, px, py = fc_item["bg_pill"]
-                            pill_in = _ease_out_cubic((t - cs) / 0.14)
-                            _alpha_blit(out_frame, pill_rgba, px, py, opacity=max(0.0, min(pill_in, card_out)))
-
-                        for w_sp in fc_item["words"]:
-                            ws, we = w_sp["s"], w_sp["e"]
-                            if t < ws - 0.03:
-                                continue
-                            # Smooth upward flow reveal (no harsh pop)
-                            flow_p = _ease_out_cubic((t - ws) / 0.18)
-                            dy = int(round((1.0 - flow_p) * 32))
-                            is_active = (ws <= t <= we + 0.06)
-                            sprite = w_sp["act"] if is_active else w_sp["norm"]
-                            op = max(0.0, min(flow_p, card_out))
-                            _alpha_blit(out_frame, sprite, w_sp["x"], w_sp["y"] + dy, opacity=op)
+                if card_idx < len(flow_cards) and t >= flow_cards[card_idx]["start"]:
+                    layer = motion.frame(flow_cards[card_idx], t)
+                    if layer is not None:
+                        _alpha_blit(out_frame, *layer)
 
                 if wm_badge is not None:
                     _alpha_blit(out_frame, wm_badge, (OUT_W - wm_badge.shape[1]) // 2, 1745, opacity=0.85)
@@ -875,6 +728,7 @@ def process_clip_pro(
                 frame_idx += 1
         finally:
             cap.release()
+            motion.close()
             if ffmpeg_pipe.stdin:
                 ffmpeg_pipe.stdin.close()
             ffmpeg_pipe.wait()
