@@ -1,4 +1,5 @@
 import os
+from media_policy import cleared, require_rights
 import re
 import json
 import glob
@@ -181,6 +182,8 @@ def find_podcast_candidates(max_candidates=3):
     for creator, ch_url in (fresh_channels + rest_channels):
         videos = _fetch_channel_videos(ch_url, limit=8)
         for vid, title in videos:
+            if not cleared(vid):
+                continue
             vid_clips = [p for p in posted if p == vid or p.startswith(f"{vid}:")]
             if vid in posted or len(vid_clips) >= 5:
                 continue
@@ -207,6 +210,7 @@ def find_podcast_candidates(max_candidates=3):
 
 def download_section(video_id, start_sec, end_sec, out_path):
     has_cookies = _setup_cookies()
+    require_rights(video_id)
     buf_start = max(0, int(start_sec) - 3)
     buf_end = int(end_sec) + 3
     url = f"https://www.youtube.com/watch?v={video_id}"
@@ -214,7 +218,7 @@ def download_section(video_id, start_sec, end_sec, out_path):
     cmd = _yt_cmd(has_cookies) + [
         "--download-sections", f"*{buf_start}-{buf_end}",
         "--force-keyframes-at-cuts",
-        "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b",
+        "-f", "bv*[height<=3840][width<=3840][dynamic_range=SDR]+ba/b[height<=3840][dynamic_range=SDR]",
         "--merge-output-format", "mp4",
         "-o", out_path, "--force-overwrites", url
     ]
@@ -224,48 +228,3 @@ def download_section(video_id, start_sec, end_sec, out_path):
     if r.returncode != 0 or not os.path.exists(out_path):
         raise RuntimeError(f"Section download failed: {(r.stderr or '')[-250:]}")
     return buf_start
-
-
-def fetch_online_bgm(search_query, out_path="_bgm_online.wav"):
-    """Online YouTube se mood ke hisaab se Indian BGM/slow+reverb track download karta hai."""
-    has_cookies = _setup_cookies()
-    tmp_audio = "_bgm_raw"
-    for f in glob.glob(f"{tmp_audio}*") + [out_path]:
-        if os.path.exists(f):
-            os.remove(f)
-
-    cmd = _yt_cmd(has_cookies) + [
-        f"ytsearch3:{search_query}",
-        "--match-filter", "duration >= 45 & duration <= 360",
-        "--max-downloads", "1",
-        "-f", "ba/b",
-        "-x", "--audio-format", "wav",
-        "-o", f"{tmp_audio}.%(ext)s",
-    ]
-    subprocess.run(cmd, capture_output=True, text=True, timeout=90)
-    wavs = glob.glob(f"{tmp_audio}*.wav")
-    if wavs:
-        os.replace(wavs[0], out_path)
-        return out_path
-    return None
-
-
-def fetch_online_broll(search_query, out_path="_broll_clip.mp4", clip_len=4):
-    """Online YouTube (movie/meme/aesthetic) se short B-roll clip pull karta hai."""
-    has_cookies = _setup_cookies()
-    if os.path.exists(out_path):
-        os.remove(out_path)
-
-    cmd = _yt_cmd(has_cookies) + [
-        f"ytsearch3:{search_query}",
-        "--match-filter", "duration >= 6 & duration <= 240",
-        "--max-downloads", "1",
-        "--download-sections", f"*2-{2 + clip_len + 1}",
-        "-f", "bv*[height<=720][ext=mp4]/b[height<=720]/b",
-        "--merge-output-format", "mp4",
-        "-o", out_path, "--force-overwrites",
-    ]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=75)
-    if r.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 50_000:
-        return out_path
-    return None
