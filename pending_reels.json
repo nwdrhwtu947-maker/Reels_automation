@@ -589,5 +589,52 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "f7bd4bde": {
+    "clip_key": "5TlPWMGTGI0:1193",
+    "asset_name": "reel_f7bd4bde.mp4",
+    "cover_asset": "cover_f7bd4bde.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_f7bd4bde.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_f7bd4bde.jpg",
+    "caption": "2027 Me Kiske Saath Dhokha Hoga? 🚨 Astro Arun Pandit on Rahu\n\nAchanak se bante hue kaam end moment pe kyu bigadte hain? Jaaniye Rahu ka sabse dark rahasya! 👁️\n\nCredit: Ranveer Allahbadia\n#astrology #arunpandit #ranveerallahbadia #rahudoṣa #2027 #mindset #deepthoughts",
+    "tg_caption": "🔥 <b>2027 Me Kiske Saath Dhokha Hoga? 🚨 Astro Arun Pandit on Rahu</b>\n🎙️ Ranveer Allahbadia | 🎭 sad_betrayal | ⭐ 92/100\n\nAchanak se bante hue kaam end moment pe kyu bigadte hain? Jaaniye Rahu ka sabse dark rahasya! 👁️\n💬 <i>First Comment:</i> Aapke saath bhi aisa hua hai kya ki banta hua kaam achanak bigad gaya ho? 🥺👇",
+    "first_comment": "Aapke saath bhi aisa hua hai kya ki banta hua kaam achanak bigad gaya ho? 🥺👇",
+    "meta": {
+      "creator": "Ranveer Allahbadia",
+      "video_id": "5TlPWMGTGI0",
+      "title": "Astro Arun Pandit Returns On TRS - 2027 New Year's Special ",
+      "mood": "sad_betrayal",
+      "virality_score": 92,
+      "hook_start": 1210,
+      "hook_end": 1214,
+      "body_start": 1193,
+      "body_end": 1270,
+      "hook_text": "MAante bante kaam bigadte hain?",
+      "cover_hook": "RAHU KA JAAL",
+      "bgm_query": "slowed reverb sad mysterious instrumental bgm hindi",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "dark moody night city cinematic aesthetic"
+        },
+        {
+          "offset": 30,
+          "duration": 3,
+          "query": "person staring blankly at phone screen sad"
+        },
+        {
+          "offset": 55,
+          "duration": 3,
+          "query": "hourglass running out time cinematic close up"
+        }
+      ],
+      "seo_title": "2027 Me Kiske Saath Dhokha Hoga? 🚨 Astro Arun Pandit on Rahu",
+      "seo_caption": "Achanak se bante hue kaam end moment pe kyu bigadte hain? Jaaniye Rahu ka sabse dark rahasya! 👁️",
+      "first_comment": "Aapke saath bhi aisa hua hai kya ki banta hua kaam achanak bigad gaya ho? 🥺👇",
+      "hashtags": "#astrology #arunpandit #ranveerallahbadia #rahudoṣa #2027 #mindset #deepthoughts"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
