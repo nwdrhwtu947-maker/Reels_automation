@@ -25,6 +25,8 @@ def connect():
 
 
 def stage(rid, item):
+    from media_policy import check_item
+    check_item(item)
     with connect() as db:
         db.execute("INSERT INTO review(id,clip,item,state) VALUES(?,?,?,'ready')",
                    (rid, item["clip_key"], json.dumps(item)))
@@ -59,6 +61,12 @@ def deliver(now):
         if not row:
             return
         rid, raw = row
+        from media_policy import check_item
+        try:
+            check_item(json.loads(raw))
+        except PermissionError:
+            db.execute("UPDATE review SET state='blocked' WHERE id=?", (rid,))
+            return
         db.execute("UPDATE review SET state='sending',slot=? WHERE id=?", (slot, rid))
     item = json.loads(raw)
     buttons = [[{"text": "👍 Instagram पर अपलोड करें", "callback_data": "ig:"+rid}],
@@ -81,6 +89,8 @@ def deliver(now):
 def publish(rid, item):
     from agent3_uploader import upload_instagram_reel
     try:
+        from media_policy import check_item
+        check_item(item)
         media, _ = upload_instagram_reel(item["video_url"], item["caption"], item.get("cover_url"))
     except Exception:
         media = None
