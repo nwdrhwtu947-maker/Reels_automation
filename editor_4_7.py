@@ -13,7 +13,7 @@ import cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from faster_whisper import WhisperModel
 from google import genai
-from agent1_finder import fetch_online_bgm, fetch_online_broll
+
 
 OUT_W, OUT_H = 1080, 1920
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -164,7 +164,7 @@ def _trim_dead_air(in_vid, out_vid):
     _run([
         "ffmpeg", "-y", "-i", in_vid, "-filter_complex", fc,
         "-map", "[v]", "-map", "[a]", "-r", "30",
-        "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+        "-c:v", "libx264", "-crf", "13", "-preset", "fast",
         "-c:a", "aac", "-b:a", "192k", "-ar", "44100", out_vid
     ])
 
@@ -414,6 +414,9 @@ def _alpha_blit(frame_bgr, overlay_rgba, x, y, opacity=1.0):
     """Fast localized alpha blend (BGR frame + RGBA overlay)."""
     if opacity <= 0.01:
         return
+    if frame_bgr.shape[1] == 2160:
+        x, y = x * 2, y * 2
+        overlay_rgba = cv2.resize(overlay_rgba, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
     oh, ow = overlay_rgba.shape[:2]
     fh, fw = frame_bgr.shape[:2]
     x1, y1 = max(0, x), max(0, y)
@@ -602,7 +605,7 @@ def _crop_to_vertical(frame, target_cx=None):
         crop_h = max(2, int(w / target_ratio))
         y1 = max(0, (h - crop_h) // 2)
         cropped = frame[y1:y1 + crop_h, :]
-    return cv2.resize(cropped, (OUT_W, OUT_H), interpolation=cv2.INTER_CUBIC)
+    return cv2.resize(cropped, (2160, 3840), interpolation=cv2.INTER_LANCZOS4)
 
 
 def _cut_segment(src_path, start_s, end_s, out_path):
@@ -614,7 +617,7 @@ def _cut_segment(src_path, start_s, end_s, out_path):
     _run([
         "ffmpeg", "-y",
         "-ss", f"{s:.3f}", "-to", f"{e:.3f}", "-i", src_path,
-        "-r", "30", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+        "-r", "30", "-c:v", "libx264", "-crf", "13", "-preset", "fast",
         "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
         out_path
     ])
@@ -637,131 +640,9 @@ def _concat_hook_body(hook_vid, body_vid, out_vid):
         "ffmpeg", "-y", "-i", hook_vid, "-i", body_vid,
         "-filter_complex", fc,
         "-map", "[v]", "-map", "[a]",
-        "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+        "-c:v", "libx264", "-crf", "13", "-preset", "fast",
         "-c:a", "aac", "-b:a", "192k", "-ar", "44100", out_vid
     ])
-
-
-def _safe_fetch_bgm(query, out_path):
-    if not query:
-        return None
-    try:
-        sig = inspect.signature(fetch_online_bgm)
-        req = [p for p in sig.parameters.values() if p.default is inspect.Parameter.empty]
-        res = fetch_online_bgm(query, out_path) if len(req) >= 2 else fetch_online_bgm(query)
-        if isinstance(res, str) and os.path.exists(res):
-            return res
-        if os.path.exists(out_path):
-            return out_path
-    except Exception as e:
-        print("BGM fetch skipped:", e)
-    return None
-
-
-def _fetch_pixabay_broll(query, out_path):
-    """Fetches crisp HD stock B-roll from Pixabay if PIXABAY_API_KEY is configured."""
-    api_key = os.environ.get("PIXABAY_API_KEY", "").strip()
-    if not api_key or not query:
-        return None
-    try:
-        r = requests.get(
-            "https://pixabay.com/api/videos/",
-            params={"key": api_key, "q": query[:95], "per_page": 6, "safesearch": "true"},
-            timeout=15,
-        )
-        if r.status_code != 200:
-            return None
-        hits = r.json().get("hits", [])
-        candidates = []
-        for h in hits:
-            vids = h.get("videos", {})
-            for tier in ("large", "medium"):
-                v = vids.get(tier) or {}
-                url = v.get("url")
-                w, ht = int(v.get("width") or 0), int(v.get("height") or 0)
-                if url and max(w, ht) >= 720:
-                    is_vertical = 1 if ht > w else 0
-                    candidates.append((is_vertical, max(w, ht), url))
-                    break
-        candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
-        for _, _, url in candidates[:2]:
-            with requests.get(url, stream=True, timeout=30) as dr:
-                dr.raise_for_status()
-                with open(out_path, "wb") as fp:
-                    for chunk in dr.iter_content(1024 * 256):
-                        fp.write(chunk)
-            if os.path.exists(out_path) and os.path.getsize(out_path) > 50000:
-                return out_path
-    except Exception as e:
-        print("Pixabay B-roll fallback:", e)
-    return None
-
-
-def _fetch_pexels_broll(query, out_path):
-    """Fetches crisp 1080p vertical stock B-roll from Pexels if PEXELS_API_KEY is configured."""
-    api_key = os.environ.get("PEXELS_API_KEY", "").strip()
-    if not api_key or not query:
-        return None
-    try:
-        r = requests.get(
-            "https://api.pexels.com/videos/search",
-            headers={"Authorization": api_key},
-            params={"query": query, "orientation": "portrait", "per_page": 3},
-            timeout=15,
-        )
-        if r.status_code != 200:
-            return None
-        vids = r.json().get("videos", [])
-        for v in vids:
-            files = sorted(
-                v.get("video_files", []),
-                key=lambda f: abs((f.get("height") or 0) - 1920),
-            )
-            for vf in files:
-                link = vf.get("link")
-                if link and (vf.get("width") or 0) >= 720:
-                    with requests.get(link, stream=True, timeout=30) as dr:
-                        dr.raise_for_status()
-                        with open(out_path, "wb") as fp:
-                            for chunk in dr.iter_content(1024 * 256):
-                                fp.write(chunk)
-                    if os.path.exists(out_path) and os.path.getsize(out_path) > 50000:
-                        return out_path
-    except Exception as e:
-        print("Pexels B-roll fallback:", e)
-    return None
-
-
-def _safe_fetch_broll(query, out_path, duration=3):
-    if not query:
-        return None
-    pb = _fetch_pixabay_broll(query, out_path)
-    if pb:
-        return pb
-    px = _fetch_pexels_broll(query, out_path)
-    if px:
-        return px
-    try:
-        sig = inspect.signature(fetch_online_broll)
-        params = list(sig.parameters.values())
-        req = [p for p in params if p.default is inspect.Parameter.empty]
-        if len(req) >= 3:
-            res = fetch_online_broll(query, duration, out_path)
-        elif len(req) == 2:
-            p2 = params[1].name.lower()
-            if any(k in p2 for k in ("dur", "sec", "len", "time")):
-                res = fetch_online_broll(query, duration)
-            else:
-                res = fetch_online_broll(query, out_path)
-        else:
-            res = fetch_online_broll(query)
-        if isinstance(res, str) and os.path.exists(res):
-            return res
-        if os.path.exists(out_path):
-            return out_path
-    except Exception as e:
-        print("B-roll fetch skipped:", e)
-    return None
 
 
 def _save_cover_image(frame_bgr, cover_hook, watermark, cover_path):
@@ -820,15 +701,13 @@ def process_clip_pro(
     - Zero-vibration scene-locked face tracking (face never cut)
     - Samsaam-style 3D Glow + Word-by-Word Flow animated captions
     - Sentence-end clean cut (never cuts mid-sentence)
-    - Pixabay + Pexels + YouTube B-roll fallback
-    - Direct FFmpeg H.264 pipe (CRF 17) -> ZERO quality compromise (1080x1920 HD)
     Returns (video_path, cover_path).
     """
     if mood not in MOOD_GRADES:
         mood = "deep_motivation"
 
     template = template_override if template_override in TEMPLATES else random.choice(TEMPLATES)
-    broll_moments = broll_moments or []
+    # External B-roll and music are disabled for source-only renders.
 
     out_dir = "output"
     os.makedirs(out_dir, exist_ok=True)
@@ -842,7 +721,7 @@ def process_clip_pro(
         assembled_vid = os.path.join(tmpdir, "assembled.mp4")
         snapped_vid = os.path.join(tmpdir, "snapped.mp4")
         wav_path = os.path.join(tmpdir, "audio.wav")
-        raw_h264 = os.path.join(tmpdir, "rendered_hq.mp4")
+
 
         # Cut with +4s tail buffer so we can snap cleanly to the sentence end
         target_body_dur = max(15.0, float(body_e) - float(body_s))
@@ -908,24 +787,7 @@ def process_clip_pro(
             )
 
         grad_rgba = _make_bottom_gradient()
-        bgm_path = _safe_fetch_bgm(bgm_query, os.path.join(tmpdir, "bgm.mp3"))
-
-        broll_clips = []
-        for idx, bm in enumerate(broll_moments[:4]):
-            try:
-                q = bm.get("query", "")
-                off = float(bm.get("offset", 0)) + hook_dur
-                dur = max(1.5, min(5.0, float(bm.get("duration", 3))))
-                b_out = os.path.join(tmpdir, f"broll_{idx}.mp4")
-                b_path = _safe_fetch_broll(q, b_out, duration=dur)
-                if b_path and os.path.exists(b_path):
-                    b_cap = cv2.VideoCapture(b_path)
-                    if b_cap.isOpened():
-                        broll_clips.append((off, off + dur, b_cap))
-                    else:
-                        b_cap.release()
-            except Exception as e:
-                print("B-roll load skip:", e)
+        # Preserve only the cleared source audio.
 
         cap = cv2.VideoCapture(assembled_vid)
         if not cap.isOpened():
@@ -943,19 +805,13 @@ def process_clip_pro(
 
         # Pass 2: Direct FFmpeg H.264 pipe (NO low-quality mp4v intermediate!)
         cap = cv2.VideoCapture(assembled_vid)
-        ffmpeg_pipe = subprocess.Popen(
-            [
-                "ffmpeg", "-y",
-                "-f", "rawvideo", "-vcodec", "rawvideo",
-                "-pix_fmt", "bgr24", "-s", f"{OUT_W}x{OUT_H}", "-r", f"{fps:.3f}",
-                "-i", "-",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-                "-pix_fmt", "yuv420p", raw_h264
-            ],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-        )
+        from media_policy import encode_args
+        master = os.path.splitext(video_path)[0] + "_UHD.mp4"
+        ffmpeg_pipe = subprocess.Popen([
+            "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo",
+            "-pix_fmt", "bgr24", "-s", "2160x3840", "-r", f"{fps:.3f}",
+            "-i", "-", "-i", assembled_vid, *encode_args(master, video_path)
+        ], stdin=subprocess.PIPE)
 
         frame_idx = 0
         card_idx = 0
@@ -972,17 +828,7 @@ def process_clip_pro(
                 out_frame = _crop_to_vertical(frame, cam_cx)
 
                 if cover_frame is None or (abs(t - (hook_dur + 2.5)) < (1.0 / fps)):
-                    cover_frame = out_frame.copy()
-
-                for bs_t, be_t, b_cap in broll_clips:
-                    if bs_t <= t <= be_t:
-                        bret, bframe = b_cap.read()
-                        if not bret:
-                            b_cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                            bret, bframe = b_cap.read()
-                        if bret and bframe is not None:
-                            out_frame = _crop_to_vertical(bframe)
-                        break
+                    cover_frame = cv2.resize(out_frame, (OUT_W, OUT_H), interpolation=cv2.INTER_AREA)
 
                 _alpha_blit(out_frame, grad_rgba, 0, OUT_H - grad_rgba.shape[0], opacity=1.0)
 
@@ -1032,61 +878,9 @@ def process_clip_pro(
             if ffmpeg_pipe.stdin:
                 ffmpeg_pipe.stdin.close()
             ffmpeg_pipe.wait()
-            for _, _, b_cap in broll_clips:
-                try:
-                    b_cap.release()
-                except Exception:
-                    pass
-
-        if cover_frame is None:
-            cover_frame = np.zeros((OUT_H, OUT_W, 3), dtype=np.uint8)
+        if ffmpeg_pipe.returncode or cover_frame is None:
+            raise RuntimeError("UHD render failed")
         _save_cover_image(cover_frame, cover_hook or hook_text, watermark, cover_path)
-
-        # Final High-Clarity 1080x1920 Export (CRF 17, 192k AAC - NO quality compromise)
-        v_enc_opts = [
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
-            "-profile:v", "high", "-level", "4.2",
-            "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
-            "-movflags", "+faststart", "-shortest", video_path
-        ]
-
-        grade = MOOD_GRADES[mood]
-        try:
-            if bgm_path and os.path.exists(bgm_path):
-                fc = (
-                    f"[0:v]{grade},format=yuv420p[vout];"
-                    f"[1:a]volume=1.15[voice];"
-                    f"[2:a]volume=0.14[bgm];"
-                    f"[voice][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]"
-                )
-                _run([
-                    "ffmpeg", "-y",
-                    "-i", raw_h264,
-                    "-i", assembled_vid,
-                    "-stream_loop", "-1", "-i", bgm_path,
-                    "-filter_complex", fc,
-                    "-map", "[vout]", "-map", "[aout]",
-                    *v_enc_opts
-                ])
-            else:
-                _run([
-                    "ffmpeg", "-y",
-                    "-i", raw_h264,
-                    "-i", assembled_vid,
-                    "-vf", f"{grade},format=yuv420p",
-                    "-map", "0:v:0", "-map", "1:a:0?",
-                    *v_enc_opts
-                ])
-        except Exception as e:
-            print("Final mux fallback (voice only):", e)
-            _run([
-                "ffmpeg", "-y",
-                "-i", raw_h264,
-                "-i", assembled_vid,
-                "-vf", f"{grade},format=yuv420p",
-                "-map", "0:v:0", "-map", "1:a:0?",
-                *v_enc_opts
-            ])
 
     size_mb = os.path.getsize(video_path) / (1024 * 1024) if os.path.exists(video_path) else 0
     print(f"Final Studio HD Reel ready: {video_path} ({size_mb:.2f} MB)")
