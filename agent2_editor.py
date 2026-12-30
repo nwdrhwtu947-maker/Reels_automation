@@ -152,8 +152,10 @@ def select_and_edit_reel(candidates):
         "hashtags": data.get("hashtags", "#podcast #hindi #reels #viral"),
     }
 
-    from gl_motion import choose
-    meta["preset"] = choose(meta["mood"], (meta["video_id"], meta["body_start"]))
+    from reel_captions import roman
+    for field in ("hook_text","cover_hook","seo_title","seo_caption","first_comment","hashtags"):
+        meta[field] = roman(meta[field])
+    meta["preset"] = "Attention"
     video_path, cover_path = _render_from_meta(meta, meta["preset"])
     save_daily_usage(meta["creator"], meta["mood"])
 
@@ -161,12 +163,12 @@ def select_and_edit_reel(candidates):
     social_caption = (
         f"{meta['seo_title']}\n\n"
         f"{meta['seo_caption']}\n\n"
-        f"Credit: {meta['creator']}\n"
+        f"Credit: {roman(meta['creator'])}\n"
         f"{meta['hashtags']}"
     )
     tg_caption = (
         f"🔥 <b>{meta['seo_title']}</b>\n"
-        f"🎙️ {meta['creator']} | 🎭 {meta['mood']}\n\n"
+        f"🎙️ {roman(meta['creator'])} | 🎭 {meta['mood']}\n\n"
         f"{meta['seo_caption']}\n"
         f"💬 <i>First Comment:</i> {meta['first_comment']}"
     )
