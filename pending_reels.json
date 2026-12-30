@@ -768,5 +768,53 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "42e72470": {
+    "clip_key": "xYti9iy4kmc:120",
+    "asset_name": "reel_42e72470.mp4",
+    "cover_asset": "cover_42e72470.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_42e72470.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_42e72470.jpg",
+    "caption": "Bade log, ghatiya kapde! 🤡 #fashion\n\nCrore-pati entrepreneurs aur unka yeh ajeeb fashion sense! Dekho yeh brutal reality check. 😂🔥\n\nCredit: Think School\n#podcast #funny #fashion #mindset #viral",
+    "tg_caption": "🔥 <b>Bade log, ghatiya kapde! 🤡 #fashion</b>\n🎙️ Think School | 🎭 funny_roast | ⭐ 92/100\n\nCrore-pati entrepreneurs aur unka yeh ajeeb fashion sense! Dekho yeh brutal reality check. 😂🔥\n💬 <i>First Comment:</i> Bhai tumhara favourite billionaire kiske jaisa kapde pehenta hai? 👇😂",
+    "first_comment": "Bhai tumhara favourite billionaire kiske jaisa kapde pehenta hai? 👇😂",
+    "meta": {
+      "creator": "Think School",
+      "video_id": "xYti9iy4kmc",
+      "title": "60 Minute Fashion Masterclass to Build a Personal Brand People REMEMBER",
+      "mood": "funny_roast",
+      "virality_score": 92,
+      "hook_start": 133,
+      "hook_end": 137,
+      "body_start": 120,
+      "body_end": 185,
+      "hook_text": "Amir log, taste kharab!",
+      "cover_hook": "FAILO KA RAJA",
+      "bgm_query": "funny punjabi beat dhol instrumental playful",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "funny confused meme reaction green screen"
+        },
+        {
+          "offset": 22,
+          "duration": 3,
+          "query": "rich businessman crying money meme"
+        },
+        {
+          "offset": 45,
+          "duration": 3,
+          "query": "clown makeup putting on funny meme"
+        }
+      ],
+      "seo_title": "Bade log, ghatiya kapde! 🤡 #fashion",
+      "seo_caption": "Crore-pati entrepreneurs aur unka yeh ajeeb fashion sense! Dekho yeh brutal reality check. 😂🔥",
+      "first_comment": "Bhai tumhara favourite billionaire kiske jaisa kapde pehenta hai? 👇😂",
+      "hashtags": "#podcast #funny #fashion #mindset #viral",
+      "caption_preset": "3"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
