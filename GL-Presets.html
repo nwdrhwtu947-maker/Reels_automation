@@ -3,7 +3,7 @@
 *{box-sizing:border-box}body{margin:0;background:#121417;color:#f3f5fb;font:15px Arial}main{max-width:1020px;margin:auto;padding:4vh 20px;display:grid;grid-template-columns:1fr min(40vw,42vh);gap:5vw}h1{font-size:clamp(28px,4vw,50px);letter-spacing:-.05em;margin:14px 0}small{letter-spacing:.18em;color:#acf2cf}input,button{font:inherit;background:#202329;color:white;border:1px solid #393d44;padding:12px;border-radius:9px;text-align:left}input{width:100%;margin:10px 0}button{cursor:pointer;font-size:14px}button:hover{background:#31363e}button.on{background:#acf2cf;color:#10221f}#list{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:auto;max-height:55vh}aside{position:sticky;top:4vh;align-self:start}canvas{width:100%;background:radial-gradient(ellipse at 60% 25%,#9d7563,transparent 37%),linear-gradient(135deg,#263d4a,#192431 58%,#060910);border-radius:20px}p{color:#b6bec9;line-height:1.5}@media(max-width:650px){main{display:flex;flex-direction:column-reverse}aside{position:static;text-align:center}canvas{width:21vh}#list{max-height:40vh}}
 </style>
 <main><section><small>GL MEDIA HOUSE　 /　 MOTION</small><h1>Caption presets V2</h1>
-<label>Preview text<input id="copy" value="Jaipur ka future" maxlength="120"></label>
+<label>Preview text<input id="copy" value="Aapka business kaise" maxlength="120"></label>
 <div id="list"></div></section><aside><canvas id="view" width="720" height="1280"></canvas><p id="label"></p></aside></main>
 <script>
 // Name | layout, accent, entrance, design size, vertical position, face, treatment
@@ -59,7 +59,8 @@ Real Estate Red|hero ff1616 pop 105 50 bold plain
 Real Estate Coral|stack ff6029 right 88 29 bold grad
 Real Estate Orange|hero ff8100 drop 98 43 bold grad
 Real Estate Editorial|solo ffc133 blur 26 69 slant glow`.split('\n').map(s=>s.split('|'))
-window.centers=styles.map(s=>Math.round(19.2*s[1].split(" ")[4]))
+// Lower third in both the preset preview and the video renderer.
+window.centers=styles.map(()=>Math.round(1920*.74))
 window.names=styles.map(s=>s[0])
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
 // Composition, type, colour, motion, finish. The first and last rows can use independent styles.

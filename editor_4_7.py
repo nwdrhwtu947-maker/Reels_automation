@@ -1,6 +1,6 @@
 import os
 import re
-import json
+from roman_captions import romanize
 import time
 import math
 import random
@@ -171,11 +171,11 @@ def _trim_dead_air(in_vid, out_vid):
 
 def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
     """
-    Word-level Whisper timestamps -> 3-5 word flow cards with exact per-word start/end times,
+    Word-level Whisper timestamps -> 1-3 word flow cards with exact per-word start/end times,
     plus a clean sentence-end timestamp so the reel never cuts off mid-sentence.
     """
     model = WhisperModel("base", device="cpu", compute_type="int8")
-    segs, _ = model.transcribe(wav_path, word_timestamps=True)
+    segs, _ = model.transcribe(wav_path, task="transcribe", word_timestamps=True)
 
     raw_words = []
     for s in segs:
@@ -216,54 +216,23 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
     if cur:
         groups.append(cur)
 
-    raw_phrases = [" ".join(x["w"] for x in g) for g in groups]
-    clean_phrases = list(raw_phrases)
-
     api_key = os.environ.get("GEMINI_API_KEY", "")
-    if api_key and raw_phrases:
-        try:
-            client = genai.Client(api_key=api_key)
-            prompt = (
-                "Convert each short Hindi/Hinglish phrase in this JSON array into crisp, emotional Roman Hinglish "
-                "(ONLY English A-Z letters, numbers, and basic punctuation; NO Devanagari, NO emojis). "
-                "Keep the word count very close to the original. "
-                "Return ONLY a JSON array of strings of the EXACT same length:\n"
-                + json.dumps(raw_phrases, ensure_ascii=False)
-            )
-            res = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
-            txt = (res.text or "").strip().strip("`")
-            if txt.startswith("json"):
-                txt = txt[4:].strip()
-            parsed = json.loads(txt)
-            if isinstance(parsed, list) and len(parsed) == len(raw_phrases):
-                clean_phrases = [str(x) for x in parsed]
-        except Exception as e:
-            print("Caption Hinglish fallback:", e)
+
+    def suggest(prompt):
+        client = genai.Client(api_key=api_key)
+        return client.models.generate_content(model=GEMINI_MODEL, contents=prompt).text
+
+    tokens = romanize([word["w"] for word in raw_words], suggest if api_key else None)
+    for word, token in zip(raw_words, tokens):
+        word["w"] = token
 
     cards = []
-    for g, txt in zip(groups, clean_phrases):
-        clean = re.sub(r"[^A-Za-z0-9'?!., -]", "", txt).strip()
-        words = [w for w in clean.split() if w]
-        if not words:
-            continue
-        c_start = g[0]["s"]
-        c_end = max(g[-1]["e"], c_start + 0.45)
-
-        word_items = []
-        if len(words) == len(g):
-            for w_txt, orig in zip(words, g):
-                word_items.append({"w": w_txt, "s": orig["s"], "e": max(orig["e"], orig["s"] + 0.12)})
-        else:
-            step = (c_end - c_start) / max(len(words), 1)
-            for i, w_txt in enumerate(words):
-                ws = round(c_start + i * step, 2)
-                we = round(c_start + (i + 1) * step, 2)
-                word_items.append({"w": w_txt, "s": ws, "e": max(we, ws + 0.12)})
-
+    for group in groups:
+        start = group[0]["s"]
         cards.append({
-            "words": word_items,
-            "start": c_start,
-            "end": c_end,
+            "words": [dict(word, e=max(word["e"], word["s"] + 0.12)) for word in group],
+            "start": start,
+            "end": max(group[-1]["e"], start + 0.45),
         })
     return cards, sentence_end
 
