@@ -35,6 +35,8 @@ def upload_instagram_reel(video_url, caption, cover_url=None, first_comment=None
             raise RuntimeError(f"IG processing error: {st}")
         time.sleep(8)
 
+    else:
+        raise RuntimeError("Instagram container not ready")
     pub = requests.post(f"{GRAPH}/{ig_id}/media_publish", data={"creation_id": cid, "access_token": token}, timeout=60).json()
     if "id" not in pub:
         raise RuntimeError(f"IG publish failed: {pub}")
@@ -152,6 +154,8 @@ def fetch_ig_reel_views(ig_media_id):
 
 
 def publish_everywhere(item):
+    from media_policy import check_item
+    check_item(item, ("instagram", "facebook", "youtube"))
     video_url = item["video_url"]
     cover_url = item.get("cover_url")
     caption = item["caption"]
