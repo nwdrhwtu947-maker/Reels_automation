@@ -215,7 +215,9 @@ def select_and_edit_reel(candidates):
         "hashtags": data.get("hashtags", "#podcast #hindi #reels #viral"),
     }
 
-    video_path, cover_path = _render_from_meta(meta)
+    from gl_motion import choose_preset
+    meta["caption_preset"] = choose_preset()
+    video_path, cover_path = _render_from_meta(meta, template_override=meta["caption_preset"])
     save_daily_usage(meta["creator"], meta["mood"])
 
     clip_key = f"{meta['video_id']}:{meta['body_start']}"

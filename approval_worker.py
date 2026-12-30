@@ -5,7 +5,6 @@ import requests
 from datetime import datetime, timezone, timedelta
 from agent3_uploader import publish_everywhere, fetch_ig_reel_views
 from agent2_editor import re_edit_from_meta
-from editor_4_7 import TEMPLATES
 from run_pipeline import load_pending, save_pending, upload_release_assets, send_telegram_approval
 
 STATE_FILE = "tg_state.json"
@@ -121,13 +120,14 @@ def main():
             _tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Re-editing with new style & song..."})
             try:
                 cnt = int(item.get("reedit_count", 0)) + 1
-                next_tpl = TEMPLATES[cnt % len(TEMPLATES)]
+                previous = str(item.get("caption_preset") or item["meta"].get("caption_preset") or "0")
+                next_tpl = str(int(previous) % 52 + 1) if previous.isdigit() else "1"
                 vid_path, cov_path = re_edit_from_meta(item["meta"], template_override=next_tpl)
                 _delete_asset(item.get("asset_name"))
                 _delete_asset(item.get("cover_asset"))
                 va, ca, vu, cu = upload_release_assets(vid_path, cov_path, rid)
                 send_telegram_approval(va, f"🔄 <b>Re-Edit #{cnt} ({next_tpl})</b>\n" + item.get("tg_caption", ""), rid)
-                item.update({"asset_name": va, "cover_asset": ca, "video_url": vu, "cover_url": cu, "reedit_count": cnt})
+                item.update({"caption_preset": next_tpl, "asset_name": va, "cover_asset": ca, "video_url": vu, "cover_url": cu, "reedit_count": cnt})
                 for f in (va, ca):
                     if f and os.path.exists(f):
                         os.remove(f)

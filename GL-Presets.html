@@ -1,0 +1,235 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GL Motion • Caption presets V2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121417;color:#f3f5fb;font:15px Arial}main{max-width:1020px;margin:auto;padding:4vh 20px;display:grid;grid-template-columns:1fr min(40vw,42vh);gap:5vw}h1{font-size:clamp(28px,4vw,50px);letter-spacing:-.05em;margin:14px 0}small{letter-spacing:.18em;color:#acf2cf}input,button{font:inherit;background:#202329;color:white;border:1px solid #393d44;padding:12px;border-radius:9px;text-align:left}input{width:100%;margin:10px 0}button{cursor:pointer;font-size:14px}button:hover{background:#31363e}button.on{background:#acf2cf;color:#10221f}#list{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:auto;max-height:55vh}aside{position:sticky;top:4vh;align-self:start}canvas{width:100%;background:radial-gradient(ellipse at 60% 25%,#9d7563,transparent 37%),linear-gradient(135deg,#263d4a,#192431 58%,#060910);border-radius:20px}p{color:#b6bec9;line-height:1.5}@media(max-width:650px){main{display:flex;flex-direction:column-reverse}aside{position:static;text-align:center}canvas{width:21vh}#list{max-height:40vh}}
+</style>
+<main><section><small>GL MEDIA HOUSE　 /　 MOTION</small><h1>Caption presets V2</h1>
+<label>Preview text<input id="copy" value="Jaipur ka future" maxlength="120"></label>
+<div id="list"></div></section><aside><canvas id="view" width="720" height="1280"></canvas><p id="label"></p></aside></main>
+<script>
+// Name | layout, accent, entrance, design size, vertical position, face, treatment
+const styles=`Attention|stack ff691f pop 61 56 bold glow
+Devin Jatho|hero 83da54 rise 85 60 bold grad
+Bouncy Trendy|arc fff bounce 42 44 bold plain
+Word by Word|solo fff pop 64 62 bold plain
+Frame Pop|line fff pop 42 61 bold frame
+Focus|line fff blur 46 62 bold focus
+Ripple|line 7bedff wave 46 60 bold glow
+Marker|line ffe14a wipe 46 60 bold chip
+Green Pop|solo 66ff77 bounce 76 58 caps glow
+Simple|line fff fade 36 63 light plain
+Podcast|line ffe2bd rise 34 65 serif plain
+Ink Card|line fff left 40 62 bold dark
+Afterglow|stack f8a3d9 blur 52 60 serif glow
+Portugal|mix fff blur 49 62 bold plain
+Trendy 2|stack 91edff drop 60 58 slant plain
+After Edit|hero fff spin 72 55 serif plain
+Viral|solo ffee31 shake 68 60 caps outline
+Spotlight|line fff pulse 40 61 caps dim
+Aura Glow|hero 56ff16 blur 66 59 caps glow
+Glass|line fff rise 39 63 light glass
+Duo|stack e1baff left 57 58 serif plain
+Business|solo b1ff00 rise 129 59 bold grad
+Foodie|stack ffad47 bounce 54 60 hand plain
+Creative|arc f998cf spin 48 55 serif plain
+Tokyo|solo ff477a wipe 69 57 caps outline
+Transparent|line fff fade 38 59 light dim
+Gamer|solo 48fcff shake 75 57 slant outline
+Crazy|stack 00d9ff drop 63 31 bold plain
+Tech Bro|line fff right 30 63 wide dim
+Shadow Text|hero fff drop 70 62 bold shadow
+Skyline|line fff rise 32 58 light plain
+Trading Bro|line fff fade 27 67 light dim
+Gaming|stack 99ff31 shake 58 58 slant outline
+Real Shamani|solo 444aff blur 50 55 serif glow
+Fire|stack ff515f left 47 51 slant reverse
+Elite|solo fff fade 59 56 serif plain
+Risk Taker|line ff463c right 46 61 caps chip
+New Delhi|solo f3ff55 pulse 54 80 caps glow
+Ramish|line 30e9ee wave 33 59 hand plain
+Foodie 2.0|solo fff023 spin 34 50 hand glow
+IShowSpeed|solo ff4531 shake 89 54 caps outline
+Flashy|line ffc0fe flash 45 61 bold glow
+Gap Cut|line fff split 42 60 wide plain
+Pure Art|mix f5e9d6 fade 52 56 serif plain
+Real Estate|stack fff left 78 21 bold plain
+Blueberry|line fff pulse 43 52 bold plain
+Blue Card|line fff rise 39 57 slant dim
+Business Face Lock|line fff blur 25 54 caps glow
+Real Estate Red|hero ff1616 pop 105 50 bold plain
+Real Estate Coral|stack ff6029 right 88 29 bold grad
+Real Estate Orange|hero ff8100 drop 98 43 bold grad
+Real Estate Editorial|solo ffc133 blur 26 69 slant glow`.split('\n').map(s=>s.split('|'))
+window.centers=styles.map(s=>Math.round(19.2*s[1].split(" ")[4]))
+window.names=styles.map(s=>s[0])
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+// Composition, type, colour, motion, finish. The first and last rows can use independent styles.
+const designs=`center B.white.drop D.ff6a24.punch.glow
+left L.white.left B.91e345.lift.gradient
+steps B.white.spring H.ffb3da.swing
+solo D.white.flip
+side L.white.fade B.white.zoom.frame
+ticker L.white.focus
+wave S.72e5ff.wave
+line B.ffff69.wipe.marker
+solo B.6bff66.spring.pill
+line L.white.fade
+quote S.white.drift I.ffe0ca.ink
+stairs M.white.left.ink
+center W.f4cfff.focus I.ffaddf.lift.glow
+right I.white.swing B.white.focus
+steps T.white.drop B.69f7ff.slide.strip
+split D.white.zoom.hollow I.white.left
+solo T.faff22.punch.comic
+line D.white.focus.beam
+left L.white.fade D.53ff21.lift.glow
+line L.white.drift.glass
+side I.white.left D.dec0ff.flip
+solo B.adff00.lift.gradient
+right H.white.ink B.ffb26d.spring.underline
+stairs I.ff99ca.swing.underline
+solo W.white.wipe.sun
+line W.white.drift.dim
+solo T.52fdff.glitch.rgb
+top D.white.drop B.1deaff.spring
+terminal M.white.type.cursor
+center S.white.fade D.white.drop.depth
+line W.white.spread.rules
+left M.white.type T.47efba.wipe.underline
+steps T.white.slide T.b4ff38.punch.depth
+solo I.668aff.ink.glow
+center T.ff425f.left T.white.slide
+solo S.white.spread.rules
+split D.white.left T.ff4f4f.tilt.strip
+solo D.faff51.punch.glow
+line H.39e6f2.ink.underline
+solo H.fff451.swing.scribble
+solo D.ff573c.tilt.comic
+wave B.ffaff6.flip.shine
+split W.white.left W.white.slide
+quote I.ffe9cf.ink H.white.drift
+right B.white.slide L.white.left
+solo B.white.spring.berry
+line T.white.slide.blue
+line D.white.focus.bracket
+left L.white.drift B.ff2525.zoom
+steps B.ff612a.left I.white.swing
+top B.white.drop D.ff871e.lift.gradient
+solo T.ffba27.focus.underline`.split('\n').map(s=>s.split(' '))
+const fonts={B:'900 @ Arial,"Liberation Sans",sans-serif',L:'400 @ Arial,"Liberation Sans",sans-serif',D:'900 @ Impact,"Arial Black","Liberation Sans",sans-serif',T:'italic 900 @ Arial,"Liberation Sans",sans-serif',W:'400 @ Arial,"Liberation Sans",sans-serif',S:'400 @ Georgia,"Liberation Serif",serif',I:'italic 700 @ Georgia,"Liberation Serif",serif',H:'italic 700 @ "Caveat","Brush Script MT","URW Chancery L",cursive',M:'700 @ "Courier New","Liberation Mono",monospace'}
+const clamp=v=>Math.max(0,Math.min(1,v))
+window.draw=function(index,words,t,w=720,h=1280,band=false){
+ const c=ctx
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ c.resetTransform();c.clearRect(0,0,w,h)
+ let active=words.findLastIndex(q=>q.start<=t)
+ if(active<0||t>=words.at(-1).end)return
+ const [kind,first,second]=designs[index],S=w/480,N=words.length,exit=clamp((words.at(-1).end-t)/.12)
+ c.translate(w/2,band?h/2:h*window.centers[index]/1920);c.scale(S,S)
+ const all=words.map((_,i)=>i),lead=all.slice(0,-1),last=[N-1]
+ function row(ids,x,y,max,fs,spec,align=0,angle=0){
+  if(!ids.length)return
+  const [ft,hex,m,fx]=spec.split('.'),accent=hex==='white'?'#fff':'#'+hex
+  const texts=ids.map(i=>'DTW'.includes(ft)?words[i].text.toUpperCase():words[i].text)
+  const squeeze=ft==='D'?.68:ft==='T'?.9:1
+  const spacing=ft==='W'?.15:ft==='B'?-.023:ft==='M'?0:-.018
+  function measure(){
+   c.font=fonts[ft].replace('@',fs+'px');c.letterSpacing=spacing*fs+'px'
+   return texts.map(s=>c.measureText(s).width*squeeze)
+  }
+  let widths=measure(),gap=()=>fs*(['ink','marker','frame'].includes(fx)?.38:.24),total=()=>widths.reduce((a,b)=>a+b,0)+gap()*(ids.length-1)
+  fs*=Math.min(1,max/Math.max(total(),1));widths=measure()
+  let width=total(),pos=-width/2
+  c.save();c.translate(x-align*width/2,y+10*(1-exit)**2);c.rotate(angle)
+  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
+  function box(a,b,r,fill){c.beginPath();c.roundRect(-a/2,-b/2,a,b,r);c.fillStyle=fill;c.fill()}
+  function stroke(d,col,thick){c.beginPath();d();c.strokeStyle=col;c.lineWidth=thick;c.stroke()}
+  c.globalAlpha=exit*clamp((t-words[ids[0]].start)*9)
+  if(fx==='glass'||fx==='blue'||fx==='bracket'){
+   if(fx==='bracket'){
+    for(let sign of [-1,1]){c.save();c.scale(sign,1);let l=width/2+16;stroke(()=>{c.moveTo(l-10,-fs*.64);c.lineTo(l,-fs*.64);c.lineTo(l,fs*.64);c.lineTo(l-10,fs*.64)},'#fff',2);c.restore()}
+   }else{box(width+34,fs*1.48,fx==='glass'?fs:9,fx==='glass'?'#c6e5ff40':'#284bff');if(fx==='glass'){c.strokeStyle='#ffffff88';c.stroke()}}
+  }
+  if(fx==='rules')for(let d of [-1,1]){c.fillStyle='#fff9';c.fillRect(-width/2,d*fs*.72,width,1)}
+  if(fx==='sun'){c.fillStyle='#f63753';c.beginPath();c.arc(0,0,85,0,7);c.fill()}
+  if(kind==='quote'){c.save();c.font='italic 95px Georgia,serif';c.fillStyle=accent;c.fillText(ids[0]===0?'“':'”',ids[0]===0?-width/2-28:width/2+28,-5);c.restore()}
+  ids.forEach((i,k)=>{
+   const a=widths[k],cx=pos+a/2;pos+=a+gap()
+   const live=i===active,age=t-words[i].start,p=clamp(age/Math.min(.32,Math.max(.1,(words[i].end-words[i].start)*.86))),u=(1-p)**3
+   if(kind==='ticker'&&Math.abs(i-active)>1)return
+   if(age<0&&kind!=='ticker'&&fx!=='dim'&&fx!=='beam')return
+   c.save();c.globalAlpha=exit*(age<0?.28:clamp(p*5))*(!live&&['beam','dim'].includes(fx)?.35:1)
+   c.translate(cx,0)
+   if(kind==='wave'){c.translate(0,cx*cx/650-12);c.rotate(cx/340)}
+   let scale=1
+   switch(m){
+    case 'spring':scale=1-.65*u+.18*Math.sin(p*5)* (1-p);c.translate(0,-33*u+12*Math.sin(p*6.28)*(1-p));break
+    case 'flip':c.scale(1,1-1.4*u);break
+    case 'punch':scale=1-.65*u+.18*Math.sin(Math.PI*p);break
+    case 'zoom':scale=1+.32*u;break
+    case 'tilt':c.rotate(-.25*u-.055);scale=1+.24*u;break
+    case 'swing':c.rotate(-.42*u);c.translate(0,30*u);break
+    case 'wave':c.translate(0,-28*Math.sin(p*Math.PI));break
+    case 'left':case 'slide':c.translate((m==='left'?-1:1)*65*u,0);break
+    case 'focus':c.filter='blur('+(S*9*u)+'px)';break
+    case 'drop':c.translate(0,-46*u);break
+    case 'lift':c.translate(0,44*u);break
+    case 'spread':c.scale(1-.45*u,1);break
+    case 'glitch':c.translate(22*Math.sin(p*29)*u,0);break
+    case 'fade':c.globalAlpha*=p;break
+    case 'drift':c.translate(0,18*(1-p));break
+    case 'ink':case 'type':case 'wipe':{
+     const steps=Array.from(texts[k]).length||1
+     const fraction=m==='type'?Math.ceil(p*steps)/steps:m==='ink'?Math.sqrt(p):1-u
+     c.beginPath();c.rect(-a/2-15,-fs,(a+30)*fraction,fs*2);c.clip();break}
+   }
+   c.scale(scale,scale)
+   let color=accent
+   if(fx==='ink')box(a+fs*.28,fs*1.25,3,'#11131c')
+   if(fx==='strip'||fx==='berry'||fx==='pill'||fx==='marker'&&live){
+    box(a+fs*.28,fs*1.13,fx==='strip'?0:fx==='marker'?4:fs*.56,fx==='berry'?'#5654eb':accent)
+    color=fx==='berry'?'white':'#111322'
+   }else if(fx==='marker'||fx==='beam'&&!live)color='#fff'
+   if(fx==='frame'&&live){box(a+14,fs*1.2,6,'#17223b60');c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}
+   if(fx==='cursor'&&live&&Math.floor(t*6)%2){c.fillStyle='#61ffcd';c.fillRect(a/2+3,-fs*.46,3,fs*.92)}
+   if(fx==='underline'||fx==='scribble'){
+    stroke(()=>{c.moveTo(-a/2,.55*fs);c.quadraticCurveTo(0,.42*fs,a*(.5-u),.5*fs);if(fx==='scribble')c.lineTo(-a*.36,.67*fs)},index===22?'#ff9e47':accent,Math.max(2,fs*.045))
+   }
+   if(fx==='gradient'||fx==='shine'){let g=c.createLinearGradient(0,-fs*.38,0,fs*.39);g.addColorStop(0,accent);g.addColorStop(fx==='shine'?.48:.64,fx==='shine'?'white':accent);g.addColorStop(1,fx==='shine'?accent:'#edffdf');color=g}
+   c.scale(squeeze,1)
+   const text=texts[k]
+   if(fx==='rgb'||fx==='depth'){
+    for(let j=9;j>0;j--){c.fillStyle=fx==='depth'?'#777999':'#ff2054';c.fillText(text,j,fx==='depth'?j:1)}
+    if(fx==='rgb'){c.fillStyle='#1f5fff';c.fillText(text,-7,-2)}
+   }
+   c.shadowColor=fx==='glow'?accent:'#0009';c.shadowBlur=color==='#111322'?0:S*(fx==='glow'?13:5);c.shadowOffsetY=S*2
+   c.fillStyle=color;c.strokeStyle=fx==='comic'?'#100f1a':color;c.lineWidth=fs*(fx==='comic'?.125:fx==='hollow'?.022:.033)
+   if(fx==='comic'||fx==='hollow'||'BDT'.includes(ft)){c.strokeText(text,0,0);c.shadowBlur=0}
+   if(fx!=='hollow')c.fillText(text,0,0)
+   c.restore()
+  });c.restore()
+ }
+ if(kind==='solo'||N===1){row([active],0,0,366,[33,35,39,51].includes(index)?68:105,second||first,0,index===39?-.13:0);return}
+ switch(kind){
+ case 'center':row(lead,0,-33,350,index===11?36:55,first);row(last,0,27,375,index===29?92:77,second);break
+ case 'top':row(lead,0,-37,330,68,first);row(last,0,28,384,84,second);break
+ case 'left':row(lead,-178,-55,300,34,first,-1);row(last,-180,22,365,104,second,-1);break
+ case 'right':row(lead,145,-34,326,73,first,1);row(last,179,27,328,57,second,1);break
+ case 'split':row(lead,-182,-35,318,76,first,-1);row(last,181,34,320,70,second,1);break
+ case 'side':row(lead,-14,0,166,49,first,1);row(last,14,0,174,77,second,-1);break
+ case 'quote':row(lead,-18,-30,302,54,first);row(last,18,29,305,64,second);break
+ case 'steps':case 'stairs':all.forEach(i=>{let v=i-(N-1)/2;row([i],v*(kind==='steps'?59:84),v*61,220,i===N-1?65:50,i===N-1?second||first:first,0,index===2?v*.13:index===23?-.1:0)});break
+ case 'ticker':all.forEach(i=>{let d=i-active,delta=clamp((t-words[active].start)/.22);row([i],0,d*55+(active?48*(1-delta)**3:0),335,d?32:68,d?'L.919eac.fade':first)});break
+ case 'terminal':row(all,-180,0,350,37,first,-1);break
+ default:row(all,0,0,381,index===9?34:index===30?28:55,first,0,index===46?-.045:0)
+ }
+}
+if(location.hash!=='#render'){
+ let idx=0,start=0
+ const list=document.querySelector('#list'),input=document.querySelector('#copy')
+ names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=String(i+1).padStart(2,'0')+'   '+n
+ b.onclick=()=>{list.querySelector('.on')?.classList.remove('on');b.classList.add('on');idx=i;start=performance.now();document.querySelector('#label').textContent=n+'  /  '+designs[i][0]+'  /  '+designs[i].at(-1).split('.')[2]};list.append(b)})
+ list.firstChild.click();input.oninput=()=>start=performance.now()
+ function loop(t){let words=(input.value.trim()||'GL Media House').split(/\s+/).slice(0,3).map((text,i)=>({text,start:i*.48,end:(i+1)*.48}));words.at(-1).end+=.62;draw(idx,words,((t-start)/1000)%(words.at(-1).end+.17));requestAnimationFrame(loop)}
+ requestAnimationFrame(loop)
+}
+</script>
