@@ -85,7 +85,9 @@ if __name__ == '__main__':
         for i,name in enumerate(engine.names):
             engine.index = i
             for t in (.15, .63, 1.2):
-                rgba,x,y = engine.frame(sample,t)
+                layer = engine.frame(sample,t)
+                assert layer is not None, (name,t)
+                rgba,x,y = layer
                 h,w = rgba.shape[:2]
                 assert 0 <= x < x+w <= 1080 and 0 <= y < y+h <= 1920, name
             assert engine.frame(sample, 2) is None
