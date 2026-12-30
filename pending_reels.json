@@ -816,5 +816,53 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "e4c6ca5f": {
+    "clip_key": "xmcYUhGfd8A:1198",
+    "asset_name": "reel_e4c6ca5f.mp4",
+    "cover_asset": "cover_e4c6ca5f.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_e4c6ca5f.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_e4c6ca5f.jpg",
+    "caption": "AI will replace everyone except your local Indiranagar uncle! 🤖💀\n\nParas Chopra dropping raw truths about the future of AI, human creativity, and why your job might actually be completely useless soon. 📉🔥\n\nCredit: Dostcast\n#ai #tech #paraschopra #dostcast #podcast #future #comedy #relatable",
+    "tg_caption": "🔥 <b>AI will replace everyone except your local Indiranagar uncle! 🤖💀</b>\n🎙️ Dostcast | 🎭 funny_roast | ⭐ 88/100\n\nParas Chopra dropping raw truths about the future of AI, human creativity, and why your job might actually be completely useless soon. 📉🔥\n💬 <i>First Comment:</i> Bhai, AI se pehle rent kon dega? 😂👇",
+    "first_comment": "Bhai, AI se pehle rent kon dega? 😂👇",
+    "meta": {
+      "creator": "Dostcast",
+      "video_id": "xmcYUhGfd8A",
+      "title": "India's GPU Shortage, America's AI Lead, and Who Owns Intelligence | Dostcast w/ Paras Chopra",
+      "mood": "funny_roast",
+      "virality_score": 88,
+      "hook_start": 1208,
+      "hook_end": 1215,
+      "body_start": 1198,
+      "body_end": 1258,
+      "hook_text": "People are way more creative!",
+      "cover_hook": "AI KHA GAYA JOBS",
+      "bgm_query": "slowed reverb dark techno aesthetic instrumental bgm",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "matrix code falling green aesthetic"
+        },
+        {
+          "offset": 28,
+          "duration": 3,
+          "query": "office worker crying meme green screen"
+        },
+        {
+          "offset": 45,
+          "duration": 3,
+          "query": "elon musk futuristic laughing meme"
+        }
+      ],
+      "seo_title": "AI will replace everyone except your local Indiranagar uncle! 🤖💀",
+      "seo_caption": "Paras Chopra dropping raw truths about the future of AI, human creativity, and why your job might actually be completely useless soon. 📉🔥",
+      "first_comment": "Bhai, AI se pehle rent kon dega? 😂👇",
+      "hashtags": "#ai #tech #paraschopra #dostcast #podcast #future #comedy #relatable",
+      "caption_preset": "5"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
