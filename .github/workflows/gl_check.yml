@@ -23,3 +23,18 @@ jobs:
       - run: npm install --no-save --ignore-scripts @napi-rs/canvas@0.1.100
       - run: pip install numpy pillow requests opencv-python-headless
       - run: python gl_motion.py && python -m unittest discover -v
+      - name: Render a synthetic Hinglish sample without publishing
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-liberation
+          ffmpeg -v error -f lavfi -i color=c=0x243049:s=360x640:r=15:d=2 -f lavfi -i anullsrc=r=48000:cl=stereo -t 2 -c:v libx264 -c:a aac sample.mp4
+          python - <<'PY'
+          from editor_4_7 import process_clip_pro
+          import json, subprocess
+          words = [dict(w=w,s=i*.45,e=(i+1)*.45) for i,w in enumerate("जयपुर का future".split())]
+          path,_ = process_clip_pro('sample.mp4', body_e=2, timed_cards=[dict(start=0,end=1.9,words=words)])
+          for file, size in [(path,(1080,1920)),(path[:-4]+'_UHD.mp4',(2160,3840))]:
+              streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',file]))['streams']
+              assert any(s['codec_type']=='audio' for s in streams)
+              assert any((s.get('width'),s.get('height'))==size for s in streams)
+          PY
