@@ -11,6 +11,7 @@ import requests
 import numpy as np
 import cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from reel_captions import roman, accents, MIX
 from gl_motion import Motion, choose, names
 
 
@@ -125,7 +126,7 @@ def _trim_dead_air(in_vid, out_vid):
 
 def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
     """
-    Word-level Whisper timestamps -> 3-5 word flow cards with exact per-word start/end times,
+    Word-level Whisper timestamps -> 2-3 word flow cards with exact per-word start/end times,
     plus a clean sentence-end timestamp so the reel never cuts off mid-sentence.
     """
     from faster_whisper import WhisperModel
@@ -171,12 +172,7 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
     if cur:
         groups.append(cur)
 
-    raw_phrases = [" ".join(x["w"] for x in g) for g in groups]
-    clean_phrases = list(raw_phrases)
-
-    if any(re.search(r"[ऀ-ॿ]", phrase) for phrase in raw_phrases):
-        from unidecode import unidecode
-        clean_phrases = [unidecode(phrase) for phrase in raw_phrases]
+    clean_phrases = [" ".join(roman(x["w"]) for x in g) for g in groups]
 
     cards = []
     for g, txt in zip(groups, clean_phrases):
@@ -564,7 +560,8 @@ def process_clip_pro(
     if mood not in MOOD_GRADES:
         mood = "deep_motivation"
 
-    template = template_override or choose(mood, body_s)
+    template = template_override or "Attention"
+    hook_text, cover_hook = roman(hook_text), roman(cover_hook)
     # External B-roll and music are disabled for source-only renders.
 
     out_dir = "output"
@@ -621,7 +618,7 @@ def process_clip_pro(
                 cards = [c for c in cards if c["start"] < sent_end]
         if not cards:
             raise ValueError("No timed words. Review transcription before rendering.")
-        flow_cards = cards
+        flow_cards = [dict(c, words=[dict(w, w=roman(w["w"])) for w in c["words"]]) for c in cards]
 
         hook_badge = None
         clean_hook = re.sub(r"[^A-Za-z0-9'?!., -]", "", (hook_text or "")).strip()[:44]
@@ -639,7 +636,16 @@ def process_clip_pro(
             )
 
         grad_rgba = _make_bottom_gradient()
-        # Preserve only the cleared source audio.
+        fx = os.path.join(tmpdir, "accents.wav")
+        mix = os.path.join(tmpdir, "mixed.wav")
+        accents(flow_cards, _get_duration(assembled_vid), fx)
+        has_audio = subprocess.check_output(["ffprobe","-v","error","-select_streams","a:0",
+            "-show_entries","stream=index","-of","csv=p=0",assembled_vid]).strip()
+        if has_audio:
+            _run(["ffmpeg","-y","-i",assembled_vid,"-i",fx,"-filter_complex",MIX,
+                  "-map","[a]","-ar","48000",mix])
+        else:
+            mix = fx
 
         cap = cv2.VideoCapture(assembled_vid)
         if not cap.isOpened():
@@ -663,7 +669,7 @@ def process_clip_pro(
         ffmpeg_pipe = subprocess.Popen([
             "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo",
             "-pix_fmt", "bgr24", "-s", "2160x3840", "-r", f"{fps:.3f}",
-            "-i", "-", "-i", assembled_vid, *encode_args(master, video_path)
+            "-i", "-", "-i", mix, *encode_args(master, video_path)
         ], stdin=subprocess.PIPE)
 
         frame_idx = 0
