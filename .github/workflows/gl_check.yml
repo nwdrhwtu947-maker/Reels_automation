@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [fix/reels-upload-presets-v2]
-    paths: ['.github/workflows/gl_check.yml']
+    paths: ['.github/workflows/gl_check.yml', 'gl_canvas.cjs', 'GL-Presets.html', 'gl_motion.py', 'reel_captions.py', 'editor_4_7.py', 'test_captions.py']
 permissions:
   contents: read
 jobs:
