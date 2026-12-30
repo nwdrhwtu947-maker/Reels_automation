@@ -1,7 +1,4 @@
-import ast
-import py_compile
-
-code = '''import os
+import os
 import re
 import json
 import time
@@ -136,8 +133,8 @@ def _trim_dead_air(in_vid, out_vid):
         ["ffmpeg", "-i", in_vid, "-af", "silencedetect=noise=-34dB:d=0.65", "-f", "null", "-"],
         capture_output=True, text=True
     )
-    starts = [float(x) for x in re.findall(r"silence_start:\\s*([0-9.]+)", res.stderr)]
-    ends = [float(x) for x in re.findall(r"silence_end:\\s*([0-9.]+)", res.stderr)]
+    starts = [float(x) for x in re.findall(r"silence_start:\s*([0-9.]+)", res.stderr)]
+    ends = [float(x) for x in re.findall(r"silence_end:\s*([0-9.]+)", res.stderr)]
 
     if not starts or len(starts) > 35:
         _run(["ffmpeg", "-y", "-i", in_vid, "-c", "copy", out_vid])
@@ -230,7 +227,7 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
                 "Convert each short Hindi/Hinglish phrase in this JSON array into crisp, emotional Roman Hinglish "
                 "(ONLY English A-Z letters, numbers, and basic punctuation; NO Devanagari, NO emojis). "
                 "Keep the word count very close to the original. "
-                "Return ONLY a JSON array of strings of the EXACT same length:\\n"
+                "Return ONLY a JSON array of strings of the EXACT same length:\n"
                 + json.dumps(raw_phrases, ensure_ascii=False)
             )
             res = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
@@ -1094,11 +1091,3 @@ def process_clip_pro(
     size_mb = os.path.getsize(video_path) / (1024 * 1024) if os.path.exists(video_path) else 0
     print(f"Final Studio HD Reel ready: {video_path} ({size_mb:.2f} MB)")
     return video_path, cover_path
-'''
-
-with open("editor_4_7.py", "w", encoding="utf-8") as f:
-    f.write(code)
-
-py_compile.compile("editor_4_7.py", doraise=True)
-ast.parse(code)
-print("OK: editor_4_7.py created & syntax verified, lines:", len(code.splitlines()))
