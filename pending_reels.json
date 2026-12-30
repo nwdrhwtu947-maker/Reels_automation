@@ -636,5 +636,47 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "6b7adb5e": {
+    "clip_key": "EOikDa1Yuho:14144",
+    "asset_name": "reel_6b7adb5e.mp4",
+    "cover_asset": "cover_6b7adb5e.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_6b7adb5e.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_6b7adb5e.jpg",
+    "caption": "Peyush Bansal on building Lenskart's massive 1000 crore gamble! 🚀 #business #lenskart\n\nJab sab dar rahe thay, tab Peyush Bansal ne ek 1000 crore ki factory khadi kar di. Unreasonability is the #1 trait of a founder! 🧠🔥\n\nCredit: Raj Shamani\n#peyushbansal #lenskart #business #startupindia #entrepreneurship #rajshamani",
+    "tg_caption": "🔥 <b>Peyush Bansal on building Lenskart's massive 1000 crore gamble! 🚀 #business #lenskart</b>\n🎙️ Raj Shamani | 🎭 money_business | ⭐ 93/100\n\nJab sab dar rahe thay, tab Peyush Bansal ne ek 1000 crore ki factory khadi kar di. Unreasonability is the #1 trait of a founder! 🧠🔥\n💬 <i>First Comment:</i> Aapke hisaab se ek successful entrepreneur ke andar sabse bada trait kya hona chahiye? 🤔👇",
+    "first_comment": "Aapke hisaab se ek successful entrepreneur ke andar sabse bada trait kya hona chahiye? 🤔👇",
+    "meta": {
+      "creator": "Raj Shamani",
+      "video_id": "EOikDa1Yuho",
+      "title": "Peyush Bansal On Startup, IPO, Business, Money & India | Lenskart | FO604 Raj Shamani",
+      "mood": "money_business",
+      "virality_score": 93,
+      "hook_start": 14144,
+      "hook_end": 14150,
+      "body_start": 14144,
+      "body_end": 14230,
+      "hook_text": "AGAR MAIN LOGICAL HOTA...",
+      "cover_hook": "COVETED CRAZY VISION",
+      "bgm_query": "success startup indian slowed reverb bgm instrumental",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "business tycoon aesthetic luxury cinematic edit"
+        },
+        {
+          "offset": 25,
+          "duration": 4,
+          "query": "tesla factory robots automated manufacturing cinematic"
+        }
+      ],
+      "seo_title": "Peyush Bansal on building Lenskart's massive 1000 crore gamble! 🚀 #business #lenskart",
+      "seo_caption": "Jab sab dar rahe thay, tab Peyush Bansal ne ek 1000 crore ki factory khadi kar di. Unreasonability is the #1 trait of a founder! 🧠🔥",
+      "first_comment": "Aapke hisaab se ek successful entrepreneur ke andar sabse bada trait kya hona chahiye? 🤔👇",
+      "hashtags": "#peyushbansal #lenskart #business #startupindia #entrepreneurship #rajshamani"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
