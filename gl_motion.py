@@ -7,8 +7,7 @@ import re
 import hashlib
 
 from pathlib import Path
-import numpy as np
-from PIL import Image
+
 
 ROOT = Path(__file__).resolve().parent
 
@@ -60,6 +59,8 @@ class Motion:
         if not header:
             raise RuntimeError("GL canvas worker closed")
         y = int.from_bytes(header, "big")
+        import numpy as np
+        from PIL import Image
         im = Image.frombytes("RGBA", (1080, 700), self.proc.stdout.read(1080*700*4))
         box = im.getbbox()
         if box:
