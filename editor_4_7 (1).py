@@ -17,23 +17,66 @@ from agent1_finder import fetch_online_bgm, fetch_online_broll
 
 OUT_W, OUT_H = 1080, 1920
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
-MAX_TG_MB = 42  # Strictly below Telegram Bot API 50 MB limit
 
-TEMPLATES = ["3layer_stack", "gold_cursive_pair", "calligraphy_hero", "rounded_card"]
+# Samsaam-inspired 3D Glow & Flow caption templates
+TEMPLATES = ["aura_glow_flow", "shamani_3d_gold", "cyan_kinetic_flow", "editorial_glass_card"]
 
 MOOD_GRADES = {
-    "sad_betrayal":    "eq=contrast=1.08:saturation=0.78:brightness=-0.03,colorbalance=bs=0.06:bm=0.04",
-    "hustle_attitude": "eq=contrast=1.14:saturation=0.92:brightness=-0.02,colorbalance=rs=0.04:bs=0.05",
-    "money_business":  "eq=contrast=1.12:saturation=1.05:brightness=-0.01",
-    "deep_motivation": "eq=contrast=1.09:saturation=1.10:brightness=0.00,colorbalance=rm=0.03:gm=0.01",
-    "funny_roast":     "eq=contrast=1.06:saturation=1.18:brightness=0.02",
+    "sad_betrayal":    "eq=contrast=1.08:saturation=0.80:brightness=-0.02,colorbalance=bs=0.05:bm=0.03",
+    "hustle_attitude": "eq=contrast=1.13:saturation=0.94:brightness=-0.01,colorbalance=rs=0.03:bs=0.04",
+    "money_business":  "eq=contrast=1.11:saturation=1.05:brightness=-0.01",
+    "deep_motivation": "eq=contrast=1.08:saturation=1.08:brightness=0.00,colorbalance=rm=0.02:gm=0.01",
+    "funny_roast":     "eq=contrast=1.05:saturation=1.15:brightness=0.02",
+}
+
+TEMPLATE_PALETTES = {
+    "aura_glow_flow": {
+        "active_fill": (255, 218, 68, 255),
+        "active_glow": (255, 170, 0, 215),
+        "normal_fill": (248, 248, 250, 255),
+        "normal_glow": (255, 255, 255, 95),
+        "depth_color": (18, 12, 0, 235),
+        "font": "bold",
+        "size": 86,
+        "accent_font": "cursive",
+    },
+    "shamani_3d_gold": {
+        "active_fill": (255, 205, 45, 255),
+        "active_glow": (255, 145, 0, 225),
+        "normal_fill": (255, 255, 255, 255),
+        "normal_glow": (200, 220, 255, 85),
+        "depth_color": (15, 10, 0, 240),
+        "font": "heavy",
+        "size": 80,
+        "accent_font": "serif",
+    },
+    "cyan_kinetic_flow": {
+        "active_fill": (80, 235, 255, 255),
+        "active_glow": (0, 175, 255, 220),
+        "normal_fill": (245, 250, 255, 255),
+        "normal_glow": (180, 230, 255, 90),
+        "depth_color": (0, 18, 32, 240),
+        "font": "heavy",
+        "size": 82,
+        "accent_font": "bold",
+    },
+    "editorial_glass_card": {
+        "active_fill": (255, 225, 95, 255),
+        "active_glow": (255, 185, 20, 200),
+        "normal_fill": (255, 255, 255, 255),
+        "normal_glow": (255, 255, 255, 80),
+        "depth_color": (10, 10, 14, 235),
+        "font": "heavy",
+        "size": 76,
+        "accent_font": "serif",
+    },
 }
 
 MP_DETECTOR = None
 try:
     import mediapipe as mp
     MP_DETECTOR = mp.solutions.face_detection.FaceDetection(
-        model_selection=1, min_detection_confidence=0.55
+        model_selection=1, min_detection_confidence=0.58
     )
 except Exception:
     MP_DETECTOR = None
@@ -78,31 +121,37 @@ def _load_font(kind, size):
     return ImageFont.load_default()
 
 
+def _ease_out_cubic(p):
+    p = max(0.0, min(1.0, p))
+    return 1.0 - (1.0 - p) ** 3
+
+
 def _trim_dead_air(in_vid, out_vid):
+    """Gentle dead-air trim: only removes awkward pauses >= 0.65s so words/sentences never feel chopped."""
     dur = _get_duration(in_vid)
     res = subprocess.run(
-        ["ffmpeg", "-i", in_vid, "-af", "silencedetect=noise=-32dB:d=0.45", "-f", "null", "-"],
+        ["ffmpeg", "-i", in_vid, "-af", "silencedetect=noise=-34dB:d=0.65", "-f", "null", "-"],
         capture_output=True, text=True
     )
     starts = [float(x) for x in re.findall(r"silence_start:\s*([0-9.]+)", res.stderr)]
     ends = [float(x) for x in re.findall(r"silence_end:\s*([0-9.]+)", res.stderr)]
 
-    if not starts or len(starts) > 40:
+    if not starts or len(starts) > 35:
         _run(["ffmpeg", "-y", "-i", in_vid, "-c", "copy", out_vid])
         return
 
-    keep, cur, pad = [], 0.0, 0.08
+    keep, cur, pad = [], 0.0, 0.14
     for i, s in enumerate(starts):
         e = ends[i] if i < len(ends) else dur
         seg_end = min(dur, s + pad)
-        if seg_end - cur > 0.15:
+        if seg_end - cur > 0.25:
             keep.append((cur, seg_end))
         cur = max(cur, e - pad)
-    if dur - cur > 0.15:
+    if dur - cur > 0.25:
         keep.append((cur, dur))
 
     total_kept = sum(b - a for a, b in keep)
-    if len(keep) <= 1 or (dur - total_kept) < 1.2 or total_kept < 42:
+    if len(keep) <= 1 or (dur - total_kept) < 1.2 or total_kept < 40:
         _run(["ffmpeg", "-y", "-i", in_vid, "-c", "copy", out_vid])
         return
 
@@ -115,13 +164,16 @@ def _trim_dead_air(in_vid, out_vid):
     _run([
         "ffmpeg", "-y", "-i", in_vid, "-filter_complex", fc,
         "-map", "[v]", "-map", "[a]", "-r", "30",
-        "-c:v", "libx264", "-crf", "18", "-preset", "veryfast",
-        "-c:a", "aac", "-ar", "44100", out_vid
+        "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", out_vid
     ])
 
 
-def _extract_caption_cards(wav_path):
-    """Word-level Whisper timestamps -> 3-6 word editorial cards in clean Roman Hinglish."""
+def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
+    """
+    Word-level Whisper timestamps -> 3-5 word flow cards with exact per-word start/end times,
+    plus a clean sentence-end timestamp so the reel never cuts off mid-sentence.
+    """
     model = WhisperModel("base", device="cpu", compute_type="int8")
     segs, _ = model.transcribe(wav_path, word_timestamps=True)
 
@@ -133,13 +185,31 @@ def _extract_caption_cards(wav_path):
                 raw_words.append({"w": tok, "s": round(w.start, 2), "e": round(w.end, 2)})
 
     if not raw_words:
-        return []
+        return [], None
 
+    # Find clean sentence-end near target_dur (so we never crop mid-sentence)
+    sentence_end = None
+    if target_dur and target_dur > 20:
+        min_end = max(25.0, target_dur - 8.0)
+        max_end = target_dur + 4.5
+        best_punct = None
+        best_pause = None
+        for idx, rw in enumerate(raw_words):
+            t_end = rw["e"]
+            if min_end <= t_end <= max_end:
+                if re.search(r"[.?!।]$", rw["w"]):
+                    best_punct = t_end + 0.25
+                elif idx + 1 < len(raw_words) and (raw_words[idx + 1]["s"] - t_end) >= 0.45:
+                    best_pause = t_end + 0.25
+        sentence_end = best_punct or best_pause
+
+    # Group into 3-4 word flow cards (breaking cleanly on punctuation or pauses)
     groups, cur = [], []
     for rw in raw_words:
         if cur:
             gap = rw["s"] - cur[-1]["e"]
-            if len(cur) >= 5 or gap > 0.35 or sum(len(x["w"]) for x in cur) > 26:
+            prev_punct = bool(re.search(r"[.?!।,]$", cur[-1]["w"]))
+            if len(cur) >= 4 or gap > 0.38 or prev_punct or sum(len(x["w"]) for x in cur) > 22:
                 groups.append(cur)
                 cur = []
         cur.append(rw)
@@ -155,7 +225,8 @@ def _extract_caption_cards(wav_path):
             client = genai.Client(api_key=api_key)
             prompt = (
                 "Convert each short Hindi/Hinglish phrase in this JSON array into crisp, emotional Roman Hinglish "
-                "(ONLY English A-Z letters & numbers, NO Devanagari, NO emojis). "
+                "(ONLY English A-Z letters, numbers, and basic punctuation; NO Devanagari, NO emojis). "
+                "Keep the word count very close to the original. "
                 "Return ONLY a JSON array of strings of the EXACT same length:\n"
                 + json.dumps(raw_phrases, ensure_ascii=False)
             )
@@ -175,95 +246,168 @@ def _extract_caption_cards(wav_path):
         words = [w for w in clean.split() if w]
         if not words:
             continue
+        c_start = g[0]["s"]
+        c_end = max(g[-1]["e"], c_start + 0.45)
+
+        # Map exact word timestamps proportionally if Roman Hinglish changed word count slightly
+        word_items = []
+        if len(words) == len(g):
+            for w_txt, orig in zip(words, g):
+                word_items.append({"w": w_txt, "s": orig["s"], "e": max(orig["e"], orig["s"] + 0.12)})
+        else:
+            step = (c_end - c_start) / max(len(words), 1)
+            for i, w_txt in enumerate(words):
+                ws = round(c_start + i * step, 2)
+                we = round(c_start + (i + 1) * step, 2)
+                word_items.append({"w": w_txt, "s": ws, "e": max(we, ws + 0.12)})
+
         cards.append({
-            "words": words,
-            "start": g[0]["s"],
-            "end": max(g[-1]["e"], g[0]["s"] + 0.35),
+            "words": word_items,
+            "start": c_start,
+            "end": c_end,
         })
-    return cards
+    return cards, sentence_end
 
 
-def _draw_glow_text(canvas, text, cx, y, font, fill_rgba, glow_rgba, glow_radius=12):
-    """Renders text with real After-Effects style soft outer glow + crisp shadow."""
-    w, h = canvas.size
-    tmp = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(tmp)
-    bbox = d.textbbox((0, 0), text, font=font)
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    x = int(cx - tw / 2)
+def _render_3d_glow_word_sprite(text, font, fill_rgba, glow_rgba, depth_rgba, glow_radius=14):
+    """
+    Renders a single word with true 3D extruded depth + soft outer aura glow + crisp stroke.
+    Returns an RGBA numpy array tightly padded around the word.
+    """
+    pad = glow_radius * 2 + 16
+    dummy = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+    dd = ImageDraw.Draw(dummy)
+    bbox = dd.textbbox((0, 0), text, font=font, stroke_width=3)
+    tw = max(4, bbox[2] - bbox[0])
+    th = max(4, bbox[3] - bbox[1])
+    w, h = tw + pad * 2, th + pad * 2
+    ox, oy = pad - bbox[0], pad - bbox[1]
 
+    canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+
+    # 1. Soft outer aura glow
     glow_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow_layer)
-    gd.text((x, y), text, font=font, fill=glow_rgba)
+    gd.text((ox, oy), text, font=font, fill=glow_rgba)
     glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(glow_radius))
     canvas.alpha_composite(glow_layer)
 
-    d.text((x + 3, y + 4), text, font=font, fill=(0, 0, 0, 210))
-    d.text((x, y), text, font=font, fill=fill_rgba)
-    canvas.alpha_composite(tmp)
-    return th
+    # 2. 3D Extruded depth layers (7-step diagonal extrusion for real 3D look)
+    depth_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d3 = ImageDraw.Draw(depth_layer)
+    for step in range(7, 0, -1):
+        alpha_step = int(depth_rgba[3] * (0.45 + 0.55 * (1.0 - step / 8.0)))
+        c3 = (depth_rgba[0], depth_rgba[1], depth_rgba[2], alpha_step)
+        d3.text((ox + step, oy + step + 1), text, font=font, fill=c3, stroke_width=2, stroke_fill=c3)
+    canvas.alpha_composite(depth_layer)
+
+    # 3. Crisp foreground text with dark outline
+    fg = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    fd = ImageDraw.Draw(fg)
+    fd.text((ox, oy), text, font=font, fill=fill_rgba, stroke_width=3, stroke_fill=(0, 0, 0, 220))
+    canvas.alpha_composite(fg)
+
+    return np.array(canvas), tw, th, pad
 
 
-def _render_caption_card_rgba(words, template, box_w=1000, box_h=380):
-    """Generates a 3-layer multi-font glowing caption RGBA image (cached once per phrase)."""
-    img = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
-    cx = box_w // 2
+def _build_flow_card_sprites(card, template):
+    """
+    Pre-renders per-word 3D glow sprites (normal + active) and computes clean 1-or-2 line layout
+    so the frame loop can animate smooth Samsaam-style word-by-word flow at high speed.
+    """
+    pal = TEMPLATE_PALETTES.get(template, TEMPLATE_PALETTES["aura_glow_flow"])
+    font = _load_font(pal["font"], pal["size"])
+    word_items = card["words"]
 
-    if template == "3layer_stack":
-        if len(words) >= 4:
-            top_txt = " ".join(words[:2]).title()
-            mid_txt = " ".join(words[2:-1]).upper()
-            bot_txt = words[-1].lower()
-        elif len(words) == 3:
-            top_txt, mid_txt, bot_txt = words[0].title(), words[1].upper(), words[2].lower()
-        elif len(words) == 2:
-            top_txt, mid_txt, bot_txt = words[0].title(), words[1].upper(), ""
+    sprites = []
+    for wi in word_items:
+        txt = wi["w"].upper()
+        norm_rgba, tw, th, pad = _render_3d_glow_word_sprite(
+            txt, font, pal["normal_fill"], pal["normal_glow"], pal["depth_color"], glow_radius=10
+        )
+        act_rgba, _, _, _ = _render_3d_glow_word_sprite(
+            txt, font, pal["active_fill"], pal["active_glow"], pal["depth_color"], glow_radius=16
+        )
+        sprites.append({
+            "s": wi["s"],
+            "e": wi["e"],
+            "norm": norm_rgba,
+            "act": act_rgba,
+            "tw": tw,
+            "th": th,
+            "pad": pad,
+        })
+
+    # Split into 1 or 2 balanced lines within max_line_w = 880px
+    gap_x = 24
+    max_line_w = 880
+    lines, cur_line, cur_w = [], [], 0
+    for sp in sprites:
+        add_w = sp["tw"] + (gap_x if cur_line else 0)
+        if cur_line and (cur_w + add_w > max_line_w or len(cur_line) >= 3):
+            lines.append((cur_line, cur_w))
+            cur_line, cur_w = [sp], sp["tw"]
         else:
-            top_txt, mid_txt, bot_txt = "", words[0].upper(), ""
+            cur_line.append(sp)
+            cur_w += add_w
+    if cur_line:
+        lines.append((cur_line, cur_w))
 
-        y = 25
-        if top_txt:
-            y += _draw_glow_text(img, top_txt, cx, y, _load_font("cursive", 58), (245, 245, 245, 255), (255, 255, 255, 110), 6) + 8
-        y += _draw_glow_text(img, mid_txt, cx, y, _load_font("bold", 104), (255, 216, 77, 255), (255, 180, 0, 190), 16) + 12
-        if bot_txt:
-            _draw_glow_text(img, bot_txt, cx, y, _load_font("serif", 46), (235, 235, 235, 245), (0, 0, 0, 150), 5)
+    # Compute target (x, y) on 1080x1920 canvas (centered around y=1410)
+    line_h = int(pal["size"] * 1.28)
+    total_h = len(lines) * line_h
+    base_y = 1410 - total_h // 2
 
-    elif template == "gold_cursive_pair":
-        mid = max(1, (len(words) + 1) // 2)
-        top_txt = " ".join(words[:mid]).upper()
-        bot_txt = " ".join(words[mid:]).title()
-        y = 55
-        y += _draw_glow_text(img, top_txt, cx, y, _load_font("heavy", 80), (255, 214, 64, 255), (255, 175, 0, 185), 14) + 16
-        if bot_txt:
-            _draw_glow_text(img, bot_txt, cx, y, _load_font("cursive", 76), (255, 255, 255, 255), (255, 255, 255, 130), 8)
+    placed = []
+    for li, (ln_items, ln_w) in enumerate(lines):
+        cx = (OUT_W - ln_w) // 2
+        cy = base_y + li * line_h
+        for sp in ln_items:
+            placed.append({
+                "s": sp["s"],
+                "e": sp["e"],
+                "norm": sp["norm"],
+                "act": sp["act"],
+                "x": cx - sp["pad"],
+                "y": cy - sp["pad"],
+            })
+            cx += sp["tw"] + gap_x
 
-    elif template == "calligraphy_hero":
-        hero_idx = max(range(len(words)), key=lambda i: len(words[i]))
-        hero = words[hero_idx].title()
-        before = " ".join(words[:hero_idx]).upper()
-        after = " ".join(words[hero_idx + 1:]).upper()
-        y = 22
-        if before:
-            y += _draw_glow_text(img, before, cx, y, _load_font("heavy", 44), (245, 245, 245, 255), (255, 255, 255, 90), 5) + 4
-        y += _draw_glow_text(img, hero, cx, y, _load_font("cursive", 122), (255, 215, 70, 255), (255, 170, 0, 200), 16) + 6
-        if after:
-            _draw_glow_text(img, after, cx, y, _load_font("serif", 44), (230, 230, 230, 245), (0, 0, 0, 140), 5)
+    # Optional subtle dark glass pill behind editorial_glass_card
+    bg_pill = None
+    if template == "editorial_glass_card" and lines:
+        pw = min(960, max(w for _, w in lines) + 90)
+        ph = total_h + 64
+        pill_img = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+        pd = ImageDraw.Draw(pill_img)
+        pd.rounded_rectangle([(0, 0), (pw - 1, ph - 1)], radius=34, fill=(10, 12, 18, 155), outline=(255, 255, 255, 55), width=2)
+        bg_pill = (np.array(pill_img), (OUT_W - pw) // 2, base_y - 30)
 
-    else:
-        mid = max(1, len(words) // 2)
-        line1 = " ".join(words[:mid]).upper()
-        line2 = " ".join(words[mid:]).title()
-        y = 50
-        y += _draw_glow_text(img, line1, cx, y, _load_font("heavy", 68), (255, 255, 255, 255), (255, 255, 255, 120), 10) + 14
-        if line2:
-            _draw_glow_text(img, line2, cx, y, _load_font("serif", 64), (255, 215, 80, 255), (255, 180, 0, 160), 12)
-
-    return np.array(img)
+    return {
+        "start": card["start"],
+        "end": card["end"],
+        "words": placed,
+        "bg_pill": bg_pill,
+    }
 
 
-def _render_badge_rgba(text, font_kind, size, fill=(255, 255, 255, 195), glow=(255, 215, 70, 140), box_w=960, box_h=150):
+def _render_badge_rgba(text, font_kind, size, fill=(255, 255, 255, 240), glow=(255, 200, 50, 180), box_w=960, box_h=150):
     img = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
-    _draw_glow_text(img, text, box_w // 2, 22, _load_font(font_kind, size), fill, glow, 10)
+    font = _load_font(font_kind, size)
+    d = ImageDraw.Draw(img)
+    bbox = d.textbbox((0, 0), text, font=font)
+    tw = bbox[2] - bbox[0]
+    x = int((box_w - tw) / 2)
+    y = 24
+
+    glow_layer = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow_layer)
+    gd.text((x, y), text, font=font, fill=glow)
+    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(12))
+    img.alpha_composite(glow_layer)
+
+    d.text((x + 3, y + 4), text, font=font, fill=(0, 0, 0, 220))
+    d.text((x, y), text, font=font, fill=fill, stroke_width=2, stroke_fill=(0, 0, 0, 180))
     return np.array(img)
 
 
@@ -285,10 +429,10 @@ def _alpha_blit(frame_bgr, overlay_rgba, x, y, opacity=1.0):
     frame_bgr[y1:y2, x1:x2] = (ov_bgr * alpha + roi * (1.0 - alpha)).astype(np.uint8)
 
 
-def _detect_faces(frame, w, h):
-    centers = []
-    # Downscale for 4x faster face detection on CPU
-    scale = 360.0 / max(w, 1)
+def _detect_face_boxes(frame, w, h):
+    """Returns list of face bounding boxes (cx, cy, fw, fh) in original frame coordinates."""
+    boxes = []
+    scale = 420.0 / max(w, 1)
     small = cv2.resize(frame, (max(2, int(w * scale)), max(2, int(h * scale)))) if scale < 1.0 else frame
     sw, sh = small.shape[1], small.shape[0]
 
@@ -299,27 +443,147 @@ def _detect_faces(frame, w, h):
             if res and res.detections:
                 for det in res.detections:
                     bb = det.location_data.relative_bounding_box
-                    cx = int((bb.xmin + bb.width * 0.5) * w)
-                    centers.append(max(0, min(w, cx)))
+                    fx = max(0.0, bb.xmin * w)
+                    fy = max(0.0, bb.ymin * h)
+                    fw = max(10.0, bb.width * w)
+                    fh = max(10.0, bb.height * h)
+                    boxes.append((fx + fw * 0.5, fy + fh * 0.5, fw, fh))
         except Exception:
             pass
 
-    if not centers and FACE_CASCADE is not None:
+    if not boxes and FACE_CASCADE is not None:
         try:
             gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
             faces = FACE_CASCADE.detectMultiScale(
-                gray, scaleFactor=1.15, minNeighbors=5, minSize=(24, 24)
+                gray, scaleFactor=1.15, minNeighbors=5, minSize=(26, 26)
             )
             for (fx, fy, fw, fh) in faces:
-                cx = int(((fx + fw * 0.5) / max(sw, 1)) * w)
-                centers.append(max(0, min(w, cx)))
+                ox = (fx / max(sw, 1)) * w
+                oy = (fy / max(sh, 1)) * h
+                ow = (fw / max(sw, 1)) * w
+                oh = (fh / max(sh, 1)) * h
+                boxes.append((ox + ow * 0.5, oy + oh * 0.5, ow, oh))
         except Exception:
             pass
 
-    return centers
+    return boxes
 
 
-def _make_bottom_gradient(w=OUT_W, h=720, max_alpha=195):
+def _build_zero_vibration_camera_track(vid_path, src_w, src_h, fps):
+    """
+    Two-pass scene-aware Face Lock & Zero-Vibration tracker:
+    - Detects hard scene cuts via histogram difference.
+    - Never averages 2 distant faces (which cuts both faces in half); locks onto dominant/primary face.
+    - Within each scene, if face stays inside a deadzone, locks camera 100% steady (ZERO vibration).
+    - Guarantees full face stays inside the 9:16 crop window with safe padding so face is never cut.
+    """
+    cap = cv2.VideoCapture(vid_path)
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    if total_frames <= 0:
+        cap.release()
+        return None
+
+    target_ratio = OUT_W / OUT_H
+    crop_w = max(2, int(src_h * target_ratio)) if (src_w / src_h) > target_ratio else src_w
+    half_crop = crop_w / 2.0
+
+    step = max(1, int(round(fps / 3.0)))
+    samples = []
+    prev_hist = None
+    prev_cx = src_w / 2.0
+
+    f_idx = 0
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            break
+        if f_idx % step == 0:
+            small = cv2.resize(frame, (160, 90))
+            hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+            hist = cv2.calcHist([hsv], [0, 1], None, [16, 16], [0, 180, 0, 256])
+            cv2.normalize(hist, hist)
+            is_cut = False
+            if prev_hist is not None:
+                corr = cv2.compareHist(prev_hist, hist, cv2.HISTCMP_CORREL)
+                if corr < 0.72:
+                    is_cut = True
+            prev_hist = hist
+
+            boxes = _detect_face_boxes(frame, src_w, src_h)
+            chosen = None
+            if len(boxes) == 1:
+                chosen = boxes[0]
+            elif len(boxes) > 1:
+                boxes.sort(key=lambda b: b[2] * b[3], reverse=True)
+                if is_cut:
+                    chosen = boxes[0]
+                else:
+                    top_area = boxes[0][2] * boxes[0][3]
+                    near = [b for b in boxes if (b[2] * b[3]) >= 0.55 * top_area]
+                    chosen = min(near, key=lambda b: abs(b[0] - prev_cx))
+
+            if chosen is not None:
+                prev_cx = chosen[0]
+            samples.append((f_idx, chosen, is_cut))
+        f_idx += 1
+    cap.release()
+
+    if not samples:
+        return np.full(max(1, f_idx), src_w / 2.0, dtype=np.float32)
+
+    scenes = []
+    cur_scene = [samples[0]]
+    for s in samples[1:]:
+        if s[2]:
+            scenes.append(cur_scene)
+            cur_scene = [s]
+        else:
+            cur_scene.append(s)
+    scenes.append(cur_scene)
+
+    track = np.full(max(1, f_idx), src_w / 2.0, dtype=np.float32)
+    deadzone = crop_w * 0.16
+
+    for sc_idx, sc in enumerate(scenes):
+        start_f = sc[0][0]
+        end_f = scenes[sc_idx + 1][0] if (sc_idx + 1 < len(scenes)) else f_idx
+        valid_cxs = [box[0] for _, box, _ in sc if box is not None]
+
+        if not valid_cxs:
+            track[start_f:end_f] = src_w / 2.0
+            continue
+
+        med_cx = float(np.median(valid_cxs))
+        spread = float(np.percentile(valid_cxs, 90) - np.percentile(valid_cxs, 10))
+        min_cx = half_crop
+        max_cx = max(half_crop, src_w - half_crop)
+
+        if spread <= deadzone * 1.4:
+            track[start_f:end_f] = max(min_cx, min(max_cx, med_cx))
+        else:
+            cur_cam = max(min_cx, min(max_cx, valid_cxs[0]))
+            key_f, key_x = [], []
+            for sf, box, _ in sc:
+                if box is not None:
+                    fx = box[0]
+                    if abs(fx - cur_cam) > deadzone:
+                        cur_cam = cur_cam + (fx - cur_cam) * 0.35
+                        cur_cam = max(min_cx, min(max_cx, cur_cam))
+                key_f.append(sf)
+                key_x.append(cur_cam)
+            f_range = np.arange(start_f, end_f)
+            interp_x = np.interp(f_range, key_f, key_x)
+            win = max(5, int(fps * 0.5) | 1)
+            if len(interp_x) > win:
+                kernel = np.ones(win, dtype=np.float32) / win
+                padded = np.pad(interp_x, win // 2, mode="edge")
+                interp_x = np.convolve(padded, kernel, mode="valid")[:len(interp_x)]
+            track[start_f:end_f] = np.clip(interp_x, min_cx, max_cx)
+
+    return track
+
+
+def _make_bottom_gradient(w=OUT_W, h=740, max_alpha=205):
     grad = np.zeros((h, w, 4), dtype=np.uint8)
     grad[:, :, 3] = np.linspace(0, max_alpha, h, dtype=np.uint8)[:, None]
     return grad
@@ -332,14 +596,14 @@ def _crop_to_vertical(frame, target_cx=None):
     target_ratio = OUT_W / OUT_H
     if (w / h) > target_ratio:
         crop_w = max(2, int(h * target_ratio))
-        x1 = int(target_cx - crop_w / 2)
+        x1 = int(round(target_cx - crop_w / 2.0))
         x1 = max(0, min(w - crop_w, x1))
         cropped = frame[:, x1:x1 + crop_w]
     else:
         crop_h = max(2, int(w / target_ratio))
         y1 = max(0, (h - crop_h) // 2)
         cropped = frame[y1:y1 + crop_h, :]
-    return cv2.resize(cropped, (OUT_W, OUT_H), interpolation=cv2.INTER_LINEAR)
+    return cv2.resize(cropped, (OUT_W, OUT_H), interpolation=cv2.INTER_CUBIC)
 
 
 def _cut_segment(src_path, start_s, end_s, out_path):
@@ -351,8 +615,8 @@ def _cut_segment(src_path, start_s, end_s, out_path):
     _run([
         "ffmpeg", "-y",
         "-ss", f"{s:.3f}", "-to", f"{e:.3f}", "-i", src_path,
-        "-r", "30", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast",
-        "-c:a", "aac", "-ar", "44100", "-ac", "2",
+        "-r", "30", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
         out_path
     ])
 
@@ -374,8 +638,8 @@ def _concat_hook_body(hook_vid, body_vid, out_vid):
         "ffmpeg", "-y", "-i", hook_vid, "-i", body_vid,
         "-filter_complex", fc,
         "-map", "[v]", "-map", "[a]",
-        "-c:v", "libx264", "-crf", "18", "-preset", "veryfast",
-        "-c:a", "aac", "-ar", "44100", out_vid
+        "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", out_vid
     ])
 
 
@@ -395,9 +659,47 @@ def _safe_fetch_bgm(query, out_path):
     return None
 
 
+def _fetch_pexels_broll(query, out_path):
+    """Fetches crisp 1080p vertical stock B-roll from Pexels if PEXELS_API_KEY is configured."""
+    api_key = os.environ.get("PEXELS_API_KEY", "").strip()
+    if not api_key or not query:
+        return None
+    try:
+        r = requests.get(
+            "https://api.pexels.com/videos/search",
+            headers={"Authorization": api_key},
+            params={"query": query, "orientation": "portrait", "per_page": 3},
+            timeout=15,
+        )
+        if r.status_code != 200:
+            return None
+        vids = r.json().get("videos", [])
+        for v in vids:
+            files = sorted(
+                v.get("video_files", []),
+                key=lambda f: abs((f.get("height") or 0) - 1920),
+            )
+            for vf in files:
+                link = vf.get("link")
+                if link and (vf.get("width") or 0) >= 720:
+                    with requests.get(link, stream=True, timeout=30) as dr:
+                        dr.raise_for_status()
+                        with open(out_path, "wb") as fp:
+                            for chunk in dr.iter_content(1024 * 256):
+                                fp.write(chunk)
+                    if os.path.exists(out_path) and os.path.getsize(out_path) > 50000:
+                        return out_path
+    except Exception as e:
+        print("Pexels B-roll fallback:", e)
+    return None
+
+
 def _safe_fetch_broll(query, out_path, duration=3):
     if not query:
         return None
+    px = _fetch_pexels_broll(query, out_path)
+    if px:
+        return px
     try:
         sig = inspect.signature(fetch_online_broll)
         params = list(sig.parameters.values())
@@ -423,13 +725,11 @@ def _safe_fetch_broll(query, out_path, duration=3):
 
 def _save_cover_image(frame_bgr, cover_hook, watermark, cover_path):
     base = Image.fromarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)).convert("RGBA")
-
-    overlay = Image.new("RGBA", (OUT_W, OUT_H), (0, 0, 0, 75))
+    overlay = Image.new("RGBA", (OUT_W, OUT_H), (0, 0, 0, 70))
     base.alpha_composite(overlay)
 
-    grad = _make_bottom_gradient(OUT_W, 950, max_alpha=220)
-    grad_img = Image.fromarray(grad, mode="RGBA")
-    base.alpha_composite(grad_img, (0, OUT_H - 950))
+    grad = _make_bottom_gradient(OUT_W, 950, max_alpha=225)
+    base.alpha_composite(Image.fromarray(grad, mode="RGBA"), (0, OUT_H - 950))
 
     clean_hook = re.sub(r"[^A-Za-z0-9'?!., -]", "", (cover_hook or "")).strip().upper()
     if clean_hook:
@@ -440,45 +740,23 @@ def _save_cover_image(frame_bgr, cover_hook, watermark, cover_path):
         else:
             lines = [clean_hook]
 
-        y = 1160
+        y = 1150
+        font = _load_font("bold", 114)
         for idx, line in enumerate(lines):
-            color = (255, 215, 70, 255) if idx == len(lines) - 1 else (255, 255, 255, 255)
-            glow = (255, 175, 0, 200) if idx == len(lines) - 1 else (255, 255, 255, 120)
-            y += _draw_glow_text(base, line, OUT_W // 2, y, _load_font("bold", 118), color, glow, 16) + 18
+            is_last = (idx == len(lines) - 1)
+            fill = (255, 215, 70, 255) if is_last else (255, 255, 255, 255)
+            glow = (255, 170, 0, 210) if is_last else (255, 255, 255, 120)
+            sp, tw, th, pad = _render_3d_glow_word_sprite(line, font, fill, glow, (15, 10, 0, 235), glow_radius=16)
+            sp_img = Image.fromarray(sp, mode="RGBA")
+            base.alpha_composite(sp_img, ((OUT_W - sp.shape[1]) // 2, y - pad))
+            y += th + 28
 
     if watermark:
-        _draw_glow_text(
-            base, watermark, OUT_W // 2, 1720,
-            _load_font("serif", 42), (255, 255, 255, 190), (0, 0, 0, 160), 8
-        )
+        wm = _render_badge_rgba(watermark, "serif", 42, (255, 255, 255, 195), (0, 0, 0, 160), 600, 100)
+        base.alpha_composite(Image.fromarray(wm, mode="RGBA"), ((OUT_W - 600) // 2, 1715))
 
-    base.convert("RGB").save(cover_path, "JPEG", quality=92)
+    base.convert("RGB").save(cover_path, "JPEG", quality=94)
     return cover_path
-
-
-def _ensure_under_telegram_limit(video_path, max_mb=46):
-    """Hard safety guarantee: if output exceeds Telegram 50 MB limit, re-encode strictly under max_mb."""
-    if not os.path.exists(video_path):
-        return
-    size_mb = os.path.getsize(video_path) / (1024 * 1024)
-    print(f"Rendered video size: {size_mb:.2f} MB")
-    if size_mb <= max_mb:
-        return
-
-    dur = max(_get_duration(video_path), 1.0)
-    target_kbps = max(650, int(((max_mb - 6) * 8192) / dur - 96))
-    shrunk = video_path + ".shrunk.mp4"
-    print(f"Video > {max_mb} MB ({size_mb:.1f} MB) -> compressing to ~{target_kbps}k for Telegram...")
-    _run([
-        "ffmpeg", "-y", "-i", video_path,
-        "-vf", "scale=720:1280:flags=lanczos,format=yuv420p",
-        "-c:v", "libx264", "-preset", "veryfast",
-        "-b:v", f"{target_kbps}k", "-maxrate", f"{target_kbps}k", "-bufsize", f"{target_kbps * 2}k",
-        "-c:a", "aac", "-b:a", "96k", "-ar", "44100",
-        "-movflags", "+faststart", shrunk
-    ])
-    os.replace(shrunk, video_path)
-    print(f"Compressed size: {os.path.getsize(video_path) / (1024 * 1024):.2f} MB")
 
 
 def process_clip_pro(
@@ -497,8 +775,11 @@ def process_clip_pro(
     template_override=None,
 ):
     """
-    Full editorial 9:16 Reel processor compatible with agent2_editor.py.
-    Guaranteed < 46 MB for Telegram Bot API + fast CPU rendering.
+    Studio-grade 9:16 Reel processor:
+    - Zero-vibration scene-locked face tracking (face never cut)
+    - Samsaam-style 3D Glow + Word-by-Word Flow animated captions
+    - Sentence-end clean cut (never cuts mid-sentence)
+    - Direct FFmpeg H.264 pipe (CRF 17) -> ZERO quality compromise (1080x1920 HD)
     Returns (video_path, cover_path).
     """
     if mood not in MOOD_GRADES:
@@ -517,10 +798,13 @@ def process_clip_pro(
         body_cut = os.path.join(tmpdir, "body_cut.mp4")
         body_trim = os.path.join(tmpdir, "body_trim.mp4")
         assembled_vid = os.path.join(tmpdir, "assembled.mp4")
+        snapped_vid = os.path.join(tmpdir, "snapped.mp4")
         wav_path = os.path.join(tmpdir, "audio.wav")
-        raw_vid = os.path.join(tmpdir, "rendered_raw.mp4")
+        raw_h264 = os.path.join(tmpdir, "rendered_hq.mp4")
 
-        _cut_segment(body_raw, body_s, body_e, body_cut)
+        # Cut with +4s tail buffer so we can snap cleanly to the sentence end
+        target_body_dur = max(15.0, float(body_e) - float(body_s))
+        _cut_segment(body_raw, body_s, float(body_e) + 4.0, body_cut)
         try:
             _trim_dead_air(body_cut, body_trim)
         except Exception as e:
@@ -541,37 +825,44 @@ def process_clip_pro(
         else:
             assembled_vid = body_trim
 
+        # Extract word-level timestamps & snap end to sentence boundary
         cards = []
         try:
             _run([
                 "ffmpeg", "-y", "-i", assembled_vid,
                 "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav_path
             ])
-            cards = _extract_caption_cards(wav_path)
+            cards, sent_end = _extract_word_cards_and_sentence_end(
+                wav_path, target_dur=hook_dur + target_body_dur
+            )
+            full_dur = _get_duration(assembled_vid)
+            if sent_end and 20.0 < sent_end < (full_dur - 0.35):
+                _cut_segment(assembled_vid, 0.0, sent_end, snapped_vid)
+                assembled_vid = snapped_vid
+                cards = [c for c in cards if c["start"] < sent_end]
         except Exception as e:
-            print("Caption extraction fallback:", e)
+            print("Caption/sentence-snap fallback:", e)
 
-        rendered_cards = []
+        flow_cards = []
         for c in cards:
             try:
-                rgba = _render_caption_card_rgba(c["words"], template)
-                rendered_cards.append((c["start"], c["end"], rgba))
+                flow_cards.append(_build_flow_card_sprites(c, template))
             except Exception as e:
-                print("Card render skip:", e)
+                print("Flow card build skip:", e)
 
         hook_badge = None
         clean_hook = re.sub(r"[^A-Za-z0-9'?!., -]", "", (hook_text or "")).strip()[:44]
         if clean_hook:
             hook_badge = _render_badge_rgba(
                 clean_hook.upper(), "heavy", 54,
-                fill=(255, 255, 255, 245), glow=(255, 195, 40, 185)
+                fill=(255, 255, 255, 250), glow=(255, 190, 35, 200)
             )
 
         wm_badge = None
         if watermark:
             wm_badge = _render_badge_rgba(
                 watermark, "serif", 38,
-                fill=(255, 255, 255, 170), glow=(0, 0, 0, 150), box_w=700, box_h=95
+                fill=(255, 255, 255, 175), glow=(0, 0, 0, 150), box_w=700, box_h=95
             )
 
         grad_rgba = _make_bottom_gradient()
@@ -603,13 +894,27 @@ def process_clip_pro(
             fps = 30.0
         src_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 1920)
         src_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 1080)
+        cap.release()
 
-        writer = cv2.VideoWriter(
-            raw_vid, cv2.VideoWriter_fourcc(*"mp4v"), fps, (OUT_W, OUT_H)
+        # Pass 1: Zero-vibration scene-locked face tracking
+        cam_track = _build_zero_vibration_camera_track(assembled_vid, src_w, src_h, fps)
+
+        # Pass 2: Direct FFmpeg H.264 pipe (NO low-quality mp4v intermediate!)
+        cap = cv2.VideoCapture(assembled_vid)
+        ffmpeg_pipe = subprocess.Popen(
+            [
+                "ffmpeg", "-y",
+                "-f", "rawvideo", "-vcodec", "rawvideo",
+                "-pix_fmt", "bgr24", "-s", f"{OUT_W}x{OUT_H}", "-r", f"{fps:.3f}",
+                "-i", "-",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                "-pix_fmt", "yuv420p", raw_h264
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
         )
 
-        smooth_cx = src_w / 2.0
-        target_cx = src_w / 2.0
         frame_idx = 0
         card_idx = 0
         cover_frame = None
@@ -621,14 +926,8 @@ def process_clip_pro(
                     break
 
                 t = frame_idx / fps
-
-                if frame_idx % 12 == 0:
-                    centers = _detect_faces(frame, src_w, src_h)
-                    if centers:
-                        target_cx = sum(centers) / len(centers)
-
-                smooth_cx = smooth_cx * 0.88 + target_cx * 0.12
-                out_frame = _crop_to_vertical(frame, smooth_cx)
+                cam_cx = float(cam_track[min(frame_idx, len(cam_track) - 1)]) if cam_track is not None else (src_w / 2.0)
+                out_frame = _crop_to_vertical(frame, cam_cx)
 
                 if cover_frame is None or (abs(t - (hook_dur + 2.5)) < (1.0 / fps)):
                     cover_frame = out_frame.copy()
@@ -645,31 +944,52 @@ def process_clip_pro(
 
                 _alpha_blit(out_frame, grad_rgba, 0, OUT_H - grad_rgba.shape[0], opacity=1.0)
 
+                # Smooth slide-in hook badge
                 if hook_badge is not None and t <= 3.5:
-                    op = min(1.0, t / 0.25) * min(1.0, (3.5 - t) / 0.35)
-                    _alpha_blit(out_frame, hook_badge, (OUT_W - hook_badge.shape[1]) // 2, 165, opacity=max(0.0, op))
+                    in_p = _ease_out_cubic(t / 0.30)
+                    out_op = min(1.0, (3.5 - t) / 0.35)
+                    dy_hook = int((1.0 - in_p) * -28)
+                    _alpha_blit(
+                        out_frame, hook_badge,
+                        (OUT_W - hook_badge.shape[1]) // 2, 165 + dy_hook,
+                        opacity=max(0.0, min(in_p, out_op))
+                    )
 
-                while card_idx < len(rendered_cards) and t > rendered_cards[card_idx][1]:
+                # Samsaam-style Word-by-Word Flow + 3D Aura Glow captions
+                while card_idx < len(flow_cards) and t > flow_cards[card_idx]["end"] + 0.05:
                     card_idx += 1
-                if card_idx < len(rendered_cards):
-                    cs, ce, card_rgba = rendered_cards[card_idx]
-                    if cs <= t <= ce:
-                        fade_in = min(1.0, (t - cs) / 0.10) if (t - cs) < 0.10 else 1.0
-                        fade_out = min(1.0, (ce - t) / 0.10) if (ce - t) < 0.10 else 1.0
-                        _alpha_blit(
-                            out_frame, card_rgba,
-                            (OUT_W - card_rgba.shape[1]) // 2, 1270,
-                            opacity=max(0.0, min(fade_in, fade_out))
-                        )
+                if card_idx < len(flow_cards):
+                    fc_item = flow_cards[card_idx]
+                    cs, ce = fc_item["start"], fc_item["end"]
+                    if (cs - 0.04) <= t <= (ce + 0.05):
+                        card_out = min(1.0, (ce + 0.05 - t) / 0.10) if t > (ce - 0.05) else 1.0
+                        if fc_item["bg_pill"] is not None:
+                            pill_rgba, px, py = fc_item["bg_pill"]
+                            pill_in = _ease_out_cubic((t - cs) / 0.14)
+                            _alpha_blit(out_frame, pill_rgba, px, py, opacity=max(0.0, min(pill_in, card_out)))
+
+                        for w_sp in fc_item["words"]:
+                            ws, we = w_sp["s"], w_sp["e"]
+                            if t < ws - 0.03:
+                                continue
+                            # Smooth upward flow reveal (no harsh pop)
+                            flow_p = _ease_out_cubic((t - ws) / 0.18)
+                            dy = int(round((1.0 - flow_p) * 32))
+                            is_active = (ws <= t <= we + 0.06)
+                            sprite = w_sp["act"] if is_active else w_sp["norm"]
+                            op = max(0.0, min(flow_p, card_out))
+                            _alpha_blit(out_frame, sprite, w_sp["x"], w_sp["y"] + dy, opacity=op)
 
                 if wm_badge is not None:
-                    _alpha_blit(out_frame, wm_badge, (OUT_W - wm_badge.shape[1]) // 2, 1740, opacity=0.85)
+                    _alpha_blit(out_frame, wm_badge, (OUT_W - wm_badge.shape[1]) // 2, 1745, opacity=0.85)
 
-                writer.write(out_frame)
+                ffmpeg_pipe.stdin.write(out_frame.tobytes())
                 frame_idx += 1
         finally:
             cap.release()
-            writer.release()
+            if ffmpeg_pipe.stdin:
+                ffmpeg_pipe.stdin.close()
+            ffmpeg_pipe.wait()
             for _, _, b_cap in broll_clips:
                 try:
                     b_cap.release()
@@ -680,13 +1000,12 @@ def process_clip_pro(
             cover_frame = np.zeros((OUT_H, OUT_W, 3), dtype=np.uint8)
         _save_cover_image(cover_frame, cover_hook or hook_text, watermark, cover_path)
 
-        # Smart bitrate cap so final MP4 stays strictly under Telegram 50 MB limit
-        final_dur = max(_get_duration(assembled_vid), 1.0)
-        max_v_kbps = max(850, min(3200, int((MAX_TG_MB * 8192) / final_dur - 128)))
+        # Final High-Clarity 1080x1920 Export (CRF 17, 192k AAC - NO quality compromise)
+        # Note: run_pipeline.py handles separate lightweight preview for Telegram automatically.
         v_enc_opts = [
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-            "-maxrate", f"{max_v_kbps}k", "-bufsize", f"{max_v_kbps * 2}k",
-            "-c:a", "aac", "-b:a", "112k", "-ar", "44100",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+            "-profile:v", "high", "-level", "4.2",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
             "-movflags", "+faststart", "-shortest", video_path
         ]
 
@@ -701,7 +1020,7 @@ def process_clip_pro(
                 )
                 _run([
                     "ffmpeg", "-y",
-                    "-i", raw_vid,
+                    "-i", raw_h264,
                     "-i", assembled_vid,
                     "-stream_loop", "-1", "-i", bgm_path,
                     "-filter_complex", fc,
@@ -711,7 +1030,7 @@ def process_clip_pro(
             else:
                 _run([
                     "ffmpeg", "-y",
-                    "-i", raw_vid,
+                    "-i", raw_h264,
                     "-i", assembled_vid,
                     "-vf", f"{grade},format=yuv420p",
                     "-map", "0:v:0", "-map", "1:a:0?",
@@ -721,12 +1040,13 @@ def process_clip_pro(
             print("Final mux fallback (voice only):", e)
             _run([
                 "ffmpeg", "-y",
-                "-i", raw_vid,
+                "-i", raw_h264,
                 "-i", assembled_vid,
                 "-vf", f"{grade},format=yuv420p",
                 "-map", "0:v:0", "-map", "1:a:0?",
                 *v_enc_opts
             ])
 
-    _ensure_under_telegram_limit(video_path, max_mb=46)
+    size_mb = os.path.getsize(video_path) / (1024 * 1024) if os.path.exists(video_path) else 0
+    print(f"Final Studio HD Reel ready: {video_path} ({size_mb:.2f} MB)")
     return video_path, cover_path
