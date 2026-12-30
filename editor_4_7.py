@@ -203,13 +203,13 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
                     best_pause = t_end + 0.25
         sentence_end = best_punct or best_pause
 
-    # Group into 3-4 word flow cards (breaking cleanly on punctuation or pauses)
+    # Group into 2-3 word flow cards (breaking cleanly on punctuation or pauses)
     groups, cur = [], []
     for rw in raw_words:
         if cur:
             gap = rw["s"] - cur[-1]["e"]
             prev_punct = bool(re.search(r"[.?!।,]$", cur[-1]["w"]))
-            if len(cur) >= 4 or gap > 0.38 or prev_punct or sum(len(x["w"]) for x in cur) > 22:
+            if len(cur) >= 3 or gap > 0.38 or prev_punct or sum(len(x["w"]) for x in cur) > 22:
                 groups.append(cur)
                 cur = []
         cur.append(rw)
@@ -827,7 +827,7 @@ def process_clip_pro(
     if mood not in MOOD_GRADES:
         mood = "deep_motivation"
 
-    template = template_override if template_override in TEMPLATES else random.choice(TEMPLATES)
+    template = template_override or os.getenv("GL_CAPTION_PRESET")
     broll_moments = broll_moments or []
 
     out_dir = "output"
@@ -885,12 +885,11 @@ def process_clip_pro(
         except Exception as e:
             print("Caption/sentence-snap fallback:", e)
 
+        if not cards:
+            raise RuntimeError("No timed words available for captions. Check transcription logs.")
         flow_cards = []
-        for c in cards:
-            try:
-                flow_cards.append(_build_flow_card_sprites(c, template))
-            except Exception as e:
-                print("Flow card build skip:", e)
+        if template in TEMPLATES:
+            flow_cards = [_build_flow_card_sprites(c, template) for c in cards]
 
         hook_badge = None
         clean_hook = re.sub(r"[^A-Za-z0-9'?!., -]", "", (hook_text or "")).strip()[:44]
@@ -945,7 +944,7 @@ def process_clip_pro(
         cap = cv2.VideoCapture(assembled_vid)
         ffmpeg_pipe = subprocess.Popen(
             [
-                "ffmpeg", "-y",
+                "ffmpeg", "-y", "-loglevel", "error",
                 "-f", "rawvideo", "-vcodec", "rawvideo",
                 "-pix_fmt", "bgr24", "-s", f"{OUT_W}x{OUT_H}", "-r", f"{fps:.3f}",
                 "-i", "-",
@@ -954,14 +953,20 @@ def process_clip_pro(
             ],
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
+            stderr=None,
         )
 
         frame_idx = 0
         card_idx = 0
         cover_frame = None
 
+        motion = None
+        motion_idx = 0
         try:
+            if template not in TEMPLATES:
+                from gl_motion import Motion
+                motion = Motion(template)
+            rendered_caption = False
             while True:
                 ret, frame = cap.read()
                 if not ret:
@@ -997,37 +1002,51 @@ def process_clip_pro(
                         opacity=max(0.0, min(in_p, out_op))
                     )
 
-                # Samsaam-style Word-by-Word Flow + 3D Aura Glow captions
-                while card_idx < len(flow_cards) and t > flow_cards[card_idx]["end"] + 0.05:
-                    card_idx += 1
-                if card_idx < len(flow_cards):
-                    fc_item = flow_cards[card_idx]
-                    cs, ce = fc_item["start"], fc_item["end"]
-                    if (cs - 0.04) <= t <= (ce + 0.05):
-                        card_out = min(1.0, (ce + 0.05 - t) / 0.10) if t > (ce - 0.05) else 1.0
-                        if fc_item["bg_pill"] is not None:
-                            pill_rgba, px, py = fc_item["bg_pill"]
-                            pill_in = _ease_out_cubic((t - cs) / 0.14)
-                            _alpha_blit(out_frame, pill_rgba, px, py, opacity=max(0.0, min(pill_in, card_out)))
+                if motion is not None:
+                    while motion_idx + 1 < len(cards) and cards[motion_idx + 1]["start"] <= t:
+                        motion_idx += 1
+                    current = cards[motion_idx]
+                    if current["start"] <= t < current["end"]:
+                        overlay = motion.frame(current, t)
+                        if overlay is not None:
+                            _alpha_blit(out_frame, *overlay)
+                            rendered_caption = True
+                if motion is None:
+                    # Samsaam-style Word-by-Word Flow + 3D Aura Glow captions
+                    while card_idx < len(flow_cards) and t > flow_cards[card_idx]["end"] + 0.05:
+                        card_idx += 1
+                    if card_idx < len(flow_cards):
+                        fc_item = flow_cards[card_idx]
+                        cs, ce = fc_item["start"], fc_item["end"]
+                        if (cs - 0.04) <= t <= (ce + 0.05):
+                            card_out = min(1.0, (ce + 0.05 - t) / 0.10) if t > (ce - 0.05) else 1.0
+                            if fc_item["bg_pill"] is not None:
+                                pill_rgba, px, py = fc_item["bg_pill"]
+                                pill_in = _ease_out_cubic((t - cs) / 0.14)
+                                _alpha_blit(out_frame, pill_rgba, px, py, opacity=max(0.0, min(pill_in, card_out)))
 
-                        for w_sp in fc_item["words"]:
-                            ws, we = w_sp["s"], w_sp["e"]
-                            if t < ws - 0.03:
-                                continue
-                            # Smooth upward flow reveal (no harsh pop)
-                            flow_p = _ease_out_cubic((t - ws) / 0.18)
-                            dy = int(round((1.0 - flow_p) * 32))
-                            is_active = (ws <= t <= we + 0.06)
-                            sprite = w_sp["act"] if is_active else w_sp["norm"]
-                            op = max(0.0, min(flow_p, card_out))
-                            _alpha_blit(out_frame, sprite, w_sp["x"], w_sp["y"] + dy, opacity=op)
+                            for w_sp in fc_item["words"]:
+                                ws, we = w_sp["s"], w_sp["e"]
+                                if t < ws - 0.03:
+                                    continue
+                                # Smooth upward flow reveal (no harsh pop)
+                                flow_p = _ease_out_cubic((t - ws) / 0.18)
+                                dy = int(round((1.0 - flow_p) * 32))
+                                is_active = (ws <= t <= we + 0.06)
+                                sprite = w_sp["act"] if is_active else w_sp["norm"]
+                                op = max(0.0, min(flow_p, card_out))
+                                _alpha_blit(out_frame, sprite, w_sp["x"], w_sp["y"] + dy, opacity=op)
 
                 if wm_badge is not None:
                     _alpha_blit(out_frame, wm_badge, (OUT_W - wm_badge.shape[1]) // 2, 1745, opacity=0.85)
 
                 ffmpeg_pipe.stdin.write(out_frame.tobytes())
                 frame_idx += 1
+            if motion is not None and not rendered_caption:
+                raise RuntimeError("No V2 caption frames rendered")
         finally:
+            if motion is not None:
+                motion.close()
             cap.release()
             if ffmpeg_pipe.stdin:
                 ffmpeg_pipe.stdin.close()
@@ -1038,6 +1057,8 @@ def process_clip_pro(
                 except Exception:
                     pass
 
+        if ffmpeg_pipe.returncode:
+            raise RuntimeError("Caption video encoding failed")
         if cover_frame is None:
             cover_frame = np.zeros((OUT_H, OUT_W, 3), dtype=np.uint8)
         _save_cover_image(cover_frame, cover_hook or hook_text, watermark, cover_path)
