@@ -1,59 +1,44 @@
-name: Telegram Approval, 5-Slot Queue & Auto Upload
-
+name: Telegram review and approved Instagram uploads
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
-  worker:
+  review:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false && vars.GL_ENABLED == 'true'
+    concurrency:
+      group: gl-review
+      cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      restyle: ${{ steps.bot.outputs.restyle }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-          cache: 'pip'
-
-      - uses: denoland/setup-deno@v2
-
-      - name: Install FFmpeg & Pro Fonts
-        run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg fontconfig
-          mkdir -p assets/fonts
-          curl -sSL -o assets/fonts/Montserrat-Black.ttf https://github.com/JulietaUla/Montserrat/raw/master/fonts/ttf/Montserrat-Black.ttf
-          curl -sSL -o assets/fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf
-          curl -sSL -o assets/fonts/GreatVibes-Regular.ttf https://github.com/google/fonts/raw/main/ofl/greatvibes/GreatVibes-Regular.ttf
-          curl -sSL -o assets/fonts/PlayfairDisplay-Italic.ttf https://github.com/google/fonts/raw/main/ofl/playfairdisplay/PlayfairDisplay-Italic%5Bwght%5D.ttf
-          fc-cache -f assets/fonts
-
-      - name: Install Dependencies
-        run: pip install -r requirements.txt
-
-      - name: Process Approvals & Prime-Time Queue
+          ref: main
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 -m pip install --quiet requests
+      - id: bot
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          YT_COOKIES: ${{ secrets.YT_COOKIES }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-        run: python approval_worker.py
-
-      - name: Sync State & Stats
+          REEL_RIGHTS_JSON: ${{ secrets.REEL_RIGHTS_JSON }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add pending_reels.json tg_state.json performance_stats.json 2>/dev/null || true
-          git diff --staged --quiet || (git commit -m "Sync approval queue & stats" && git pull --rebase origin main && git push)
+          test -n "$TELEGRAM_BOT_TOKEN" && test -n "$TELEGRAM_CHAT_ID" && test -n "$META_ACCESS_TOKEN" && test -n "$IG_USER_ID" && test -n "$REEL_RIGHTS_JSON" || exit 1
+          python3 gh_queue.py review
+  revision:
+    needs: review
+    if: needs.review.outputs.restyle == 'true'
+    uses: ./.github/workflows/daily_reels.yml
+    with:
+      mode: restyle
+    secrets:
+      REEL_RIGHTS_JSON: ${{ secrets.REEL_RIGHTS_JSON }}
+      YT_COOKIES: ${{ secrets.YT_COOKIES }}
