@@ -1,0 +1,25 @@
+name: GL offline checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/reels-upload-presets-v2]
+    paths: ['.github/workflows/gl_check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts @napi-rs/canvas@0.1.100
+      - run: pip install numpy pillow requests opencv-python-headless
+      - run: python gl_motion.py && python -m unittest discover
