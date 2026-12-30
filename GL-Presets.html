@@ -7,7 +7,7 @@
 <div id="list"></div></section><aside><canvas id="view" width="720" height="1280"></canvas><p id="label"></p></aside></main>
 <script>
 // Name | layout, accent, entrance, design size, vertical position, face, treatment
-const styles=`Attention|stack ff691f pop 61 56 bold glow
+const styles=`Attention|stack ff691f pop 61 71 bold glow
 Devin Jatho|hero 83da54 rise 85 60 bold grad
 Bouncy Trendy|arc fff bounce 42 44 bold plain
 Word by Word|solo fff pop 64 62 bold plain
@@ -63,7 +63,7 @@ window.centers=styles.map(s=>Math.max(960,Math.min(1360,Math.round(19.2*s[1].spl
 window.names=styles.map(s=>s[0])
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
 // Composition, type, colour, motion, finish. The first and last rows can use independent styles.
-const designs=`center B.white.drop D.ff6a24.punch.glow
+const designs=`center B.white.lift D.ff7736.punch.glow
 left L.white.left B.91e345.lift.gradient
 steps B.white.spring H.ffb3da.swing
 solo D.white.flip
@@ -123,7 +123,7 @@ window.draw=function(index,words,t,w=720,h=1280,band=false){
  c.resetTransform();c.clearRect(0,0,w,h)
  let active=words.findLastIndex(q=>q.start<=t)
  if(active<0||t>=words.at(-1).end)return
- const [kind,first,second]=designs[index],S=w/480,N=words.length,exit=clamp((words.at(-1).end-t)/.12)
+ const [kind,first,second]=designs[index],S=w/480,N=words.length,exit=clamp((words.at(-1).end-t)/(index===0?.055:.12))
  c.translate(w/2,band?h/2:h*window.centers[index]/1920);c.scale(S,S)
  const all=words.map((_,i)=>i),lead=all.slice(0,-1),last=[N-1]
  function row(ids,x,y,max,fs,spec,align=0,angle=0){
@@ -164,7 +164,7 @@ window.draw=function(index,words,t,w=720,h=1280,band=false){
    switch(m){
     case 'spring':scale=1-.65*u+.18*Math.sin(p*5)* (1-p);c.translate(0,-33*u+12*Math.sin(p*6.28)*(1-p));break
     case 'flip':c.scale(1,1-1.4*u);break
-    case 'punch':scale=1-.65*u+.18*Math.sin(Math.PI*p);break
+    case 'punch':scale=index===0?1-.18*u+.035*Math.sin(Math.PI*p):1-.65*u+.18*Math.sin(Math.PI*p);break
     case 'zoom':scale=1+.32*u;break
     case 'tilt':c.rotate(-.25*u-.055);scale=1+.24*u;break
     case 'swing':c.rotate(-.42*u);c.translate(0,30*u);break
@@ -210,7 +210,7 @@ window.draw=function(index,words,t,w=720,h=1280,band=false){
     c.shadowColor=halo
     c.fillStyle=halo
     const energy=.7+.3*Math.sin(Math.PI*p)
-    c.globalAlpha*=energy*(fx==='glow'?.85:.45)
+    c.globalAlpha*=energy*(index===0?.32:fx==='glow'?.85:.45)
     for(const spread of [fs*.32,fs*.095]){
       c.shadowBlur=S*spread;c.fillText(text,0,0)
     }
@@ -219,7 +219,7 @@ window.draw=function(index,words,t,w=720,h=1280,band=false){
    if(color!=='#111322'&&fx!=='hollow'){
     c.save();c.lineWidth=fs*.065;c.strokeStyle='#0c132590';c.strokeText(text,0,0);c.restore()
    }
-   c.shadowColor=fx==='glow'?accent:'#0009';c.shadowBlur=color==='#111322'?0:S*(fx==='glow'?13:5);c.shadowOffsetY=S*2
+   c.shadowColor=index===0?'#0b0e18bd':fx==='glow'?accent:'#0009';c.shadowBlur=color==='#111322'?0:S*(index===0?4:fx==='glow'?13:5);c.shadowOffsetY=S*2
    c.fillStyle=color;c.strokeStyle=fx==='comic'?'#100f1a':color;c.lineWidth=fs*(fx==='comic'?.125:fx==='hollow'?.022:.033)
    if(fx==='comic'||fx==='hollow'||'BDT'.includes(ft)){c.strokeText(text,0,0);c.shadowBlur=0}
    if(fx!=='hollow')c.fillText(text,0,0)
@@ -228,7 +228,7 @@ window.draw=function(index,words,t,w=720,h=1280,band=false){
  }
  if(kind==='solo'||N===1){row([active],0,0,366,[33,35,39,51].includes(index)?68:105,second||first,0,index===39?-.13:0);return}
  switch(kind){
- case 'center':row(lead,0,-33,350,index===11?36:55,first);row(last,0,27,375,index===29?92:77,second);break
+ case 'center':row(lead,0,-33,350,index===0?41:index===11?36:55,first);row(last,0,23,375,index===0?68:index===29?92:77,second);break
  case 'top':row(lead,0,-37,330,68,first);row(last,0,28,384,84,second);break
  case 'left':row(lead,-178,-55,300,34,first,-1);row(last,-180,22,365,104,second,-1);break
  case 'right':row(lead,145,-34,326,73,first,1);row(last,179,27,328,57,second,1);break
