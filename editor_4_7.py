@@ -174,27 +174,9 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
     raw_phrases = [" ".join(x["w"] for x in g) for g in groups]
     clean_phrases = list(raw_phrases)
 
-    api_key = os.environ.get("GEMINI_API_KEY", "")
-    if api_key and raw_phrases:
-        try:
-            from google import genai
-            client = genai.Client(api_key=api_key)
-            prompt = (
-                "Convert each short Hindi/Hinglish phrase in this JSON array into crisp, emotional Roman Hinglish "
-                "(ONLY English A-Z letters, numbers, and basic punctuation; NO Devanagari, NO emojis). "
-                "Keep the word count very close to the original. "
-                "Return ONLY a JSON array of strings of the EXACT same length:\n"
-                + json.dumps(raw_phrases, ensure_ascii=False)
-            )
-            res = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
-            txt = (res.text or "").strip().strip("`")
-            if txt.startswith("json"):
-                txt = txt[4:].strip()
-            parsed = json.loads(txt)
-            if isinstance(parsed, list) and len(parsed) == len(raw_phrases):
-                clean_phrases = [str(x) for x in parsed]
-        except Exception as e:
-            print("Caption Hinglish fallback:", e)
+    if any(re.search(r"[ऀ-ॿ]", phrase) for phrase in raw_phrases):
+        from unidecode import unidecode
+        clean_phrases = [unidecode(phrase) for phrase in raw_phrases]
 
     cards = []
     for g, txt in zip(groups, clean_phrases):
