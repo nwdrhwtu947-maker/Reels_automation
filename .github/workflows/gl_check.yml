@@ -22,11 +22,10 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts @napi-rs/canvas@0.1.100
       - run: pip install numpy pillow requests opencv-python-headless
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg fonts-liberation fonts-dejavu-core
       - run: python gl_motion.py && python -m unittest discover -v
       - name: Render a synthetic Hinglish sample without publishing
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg fonts-liberation
           ffmpeg -v error -f lavfi -i color=c=0x243049:s=360x640:r=15:d=2 -f lavfi -i anullsrc=r=48000:cl=stereo -t 2 -c:v libx264 -c:a aac sample.mp4
           python - <<'PY'
           from editor_4_7 import process_clip_pro
