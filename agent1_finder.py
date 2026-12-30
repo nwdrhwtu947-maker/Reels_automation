@@ -3,6 +3,10 @@ import re
 import json
 import glob
 import random
+import math
+import tempfile
+from collections import Counter
+from functools import lru_cache
 import subprocess
 from datetime import datetime, timezone, timedelta
 
@@ -140,27 +144,80 @@ def _parse_vtt(vtt_path):
     return "\n".join(lines)
 
 
+def _reason(stderr):
+    # Never print raw downloader output, signed URLs, or cookie contents.
+    detail = (stderr or "").lower()
+    for marker, label in (
+        ("429", "rate limited"), ("too many requests", "rate limited"),
+        ("sign in", "authentication required"), ("cookies", "cookie error"),
+        ("403", "access denied"), ("private video", "access denied"),
+        ("not available", "unavailable"), ("timed out", "timeout"),
+        ("javascript runtime", "missing JS runtime"),
+    ):
+        if marker in detail:
+            return label
+    return "download failed"
+
+
+class TranscriptUnavailable(Exception):
+    pass
+
+
 def _fetch_transcript_fast(video_id, has_cookies):
     url = f"https://www.youtube.com/watch?v={video_id}"
-    prefix = f"_sub_{video_id}"
-    for old in glob.glob(f"{prefix}*"):
-        os.remove(old)
+    with tempfile.TemporaryDirectory() as folder:
+        cmd = _yt_cmd(has_cookies) + [
+            "--skip-download", "--write-subs", "--write-auto-subs",
+            "--sub-langs", "hi-orig,en-orig,hi,en,hi-IN,en-IN,en-US,en-GB",
+            "--sub-format", "vtt/best", "--convert-subs", "vtt",
+            "--retries", "1", "--extractor-retries", "1",
+            "-o", os.path.join(folder, "podcast.%(ext)s"), url,
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        # Some languages can fail after an earlier track was already written.
+        best = ""
+        for track in sorted(glob.glob(os.path.join(folder, "*.vtt")),
+                            key=lambda p: ("-orig." not in p, ".hi" not in p)):
+            transcript = _parse_vtt(track)
+            if len(transcript) > 1000:
+                return transcript
+            if len(transcript) > len(best):
+                best = transcript
+        if not best and result.returncode:
+            raise TranscriptUnavailable(_reason(result.stderr))
+        return best
 
-    cmd = _yt_cmd(has_cookies) + [
-        "--skip-download", "--write-sub", "--write-auto-sub",
-        "--sub-langs", "hi,en,hi-orig,en-orig",
-        "--sub-format", "vtt", "-o", prefix, url
-    ]
-    subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-    vtts = sorted(glob.glob(f"{prefix}*.vtt"))
-    if not vtts:
-        return ""
 
-    chosen = next((v for v in vtts if ".hi" in v), vtts[0])
-    transcript = _parse_vtt(chosen)
-    for f in vtts:
-        os.remove(f)
-    return transcript
+@lru_cache(maxsize=1)
+def _speech_model():
+    from faster_whisper import WhisperModel
+    return WhisperModel("base", device="cpu", compute_type="int8")
+
+
+def _speech_transcript(video_id, has_cookies):
+    # Start at zero so timestamps stay relative to the original video.
+    with tempfile.TemporaryDirectory() as folder:
+        output = os.path.join(folder, "sample.%(ext)s")
+        cmd = _yt_cmd(has_cookies) + [
+            "--no-playlist", "--download-sections", "*0-360",
+            "-f", "bestaudio/best", "--retries", "1", "--extractor-retries", "1",
+            "-o", output, f"https://www.youtube.com/watch?v={video_id}",
+        ]
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        files = [f for f in glob.glob(os.path.join(folder, "sample.*"))
+                 if not f.endswith((".part", ".ytdl", ".temp"))]
+        if proc.returncode or not files:
+            raise TranscriptUnavailable(_reason(proc.stderr))
+        segments, _ = _speech_model().transcribe(
+            files[0], task="transcribe", beam_size=1, vad_filter=True,
+        )
+        lines = []
+        for seg in segments:
+            if seg.start >= 360:
+                break
+            if seg.text.strip():
+                lines.append(f"[{int(seg.start)}-{min(360, math.ceil(seg.end))}] {seg.text.strip()}")
+        return "\n".join(lines)
 
 
 def find_podcast_candidates(max_candidates=3):
@@ -178,30 +235,67 @@ def find_podcast_candidates(max_candidates=3):
     random.shuffle(rest_channels)
 
     candidates = []
+    failures = Counter()
+    fallback_left = 3
+    seen = set()
     for creator, ch_url in (fresh_channels + rest_channels):
-        videos = _fetch_channel_videos(ch_url, limit=8)
+        try:
+            videos = _fetch_channel_videos(ch_url, limit=8)
+        except (subprocess.TimeoutExpired, ValueError) as exc:
+            failures[type(exc).__name__] += 1
+            continue
+        if not videos:
+            failures["empty channel"] += 1
         for vid, title in videos:
             vid_clips = [p for p in posted if p == vid or p.startswith(f"{vid}:")]
-            if vid in posted or len(vid_clips) >= 5:
+            if vid in seen or vid in posted or len(vid_clips) >= 5:
                 continue
-            print(f"Scanning [{creator}] {vid} | {title}")
-            transcript = _fetch_transcript_fast(vid, has_cookies)
-            if len(transcript) > 1000:
-                used_ts = [p.split(":")[1] for p in vid_clips if ":" in p]
+            seen.add(vid)
+            print(f"Scanning [{creator}] {vid} | {title}", flush=True)
+            for source, fetch in (("subtitles", _fetch_transcript_fast), ("speech", _speech_transcript)):
+                if source == "speech":
+                    if not fallback_left or vid_clips:
+                        continue
+                    fallback_left -= 1
+                reason = None
+                try:
+                    transcript = fetch(vid, has_cookies)
+                    if len(transcript) <= 1000:
+                        reason = "too short" if transcript else "empty"
+                except TranscriptUnavailable as exc:
+                    reason = str(exc)
+                except subprocess.TimeoutExpired:
+                    reason = "timeout"
+                except Exception as exc:
+                    reason = type(exc).__name__
+                if reason:
+                    failures[f"{source} {reason}"] += 1
+                    print(f"{vid} {source}: {reason}", flush=True)
+                    if reason == "rate limited":
+                        if candidates:
+                            return candidates
+                        raise RuntimeError("YouTube rate limited requests (429). Pause before a new run.")
+                    if reason in ("authentication required", "cookie error", "access denied"):
+                        break
+                    continue
+                print(f"{vid} selected via {source} ({len(transcript)} characters)", flush=True)
                 candidates.append({
                     "creator": creator,
                     "video_id": vid,
                     "title": title,
                     "transcript": transcript,
-                    "used_ts": used_ts,
+                    "used_ts": [p.split(":")[1] for p in vid_clips if ":" in p],
                     "target_mood": target_mood,
                 })
+                break
+            if candidates and candidates[-1]["creator"] == creator:
                 break
         if len(candidates) >= max_candidates:
             break
 
     if not candidates:
-        raise RuntimeError("Koi naya podcast transcript nahi mila.")
+        raise RuntimeError(f"No usable podcast transcript across {len(seen)} videos. "
+                           f"Diagnostics: {dict(failures)}. Check source availability and YT_COOKIES.")
     return candidates
 
 
