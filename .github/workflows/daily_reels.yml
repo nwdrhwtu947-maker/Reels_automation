@@ -1,58 +1,49 @@
-name: Daily 5 Reels Automation
-
+name: Prepare five reels ahead of IST review
 on:
   schedule:
-    - cron: '45 2 * * *'   # 8:15 AM IST
-    - cron: '45 5 * * *'   # 11:15 AM IST
-    - cron: '45 8 * * *'   # 2:15 PM IST
-    - cron: '15 12 * * *'  # 5:45 PM IST
-    - cron: '15 15 * * *'  # 8:45 PM IST
+    - cron: '17 0,4,8,11,13 * * *'
   workflow_dispatch:
-
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: render
+    secrets:
+      REEL_RIGHTS_JSON:
+        required: true
+      YT_COOKIES:
+        required: false
 permissions:
   contents: write
-
 jobs:
-  run-agents:
+  prepare:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false && vars.GL_ENABLED == 'true'
+    concurrency:
+      group: gl-render
+      cancel-in-progress: false
+    timeout-minutes: 105
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: 'pip'
-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: denoland/setup-deno@v2
-
-      - name: Install FFmpeg & Pro Fonts
-        run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg fontconfig
-          mkdir -p assets/fonts
-          curl -sSL -o assets/fonts/Montserrat-Black.ttf https://github.com/JulietaUla/Montserrat/raw/master/fonts/ttf/Montserrat-Black.ttf
-          curl -sSL -o assets/fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf
-          curl -sSL -o assets/fonts/GreatVibes-Regular.ttf https://github.com/google/fonts/raw/main/ofl/greatvibes/GreatVibes-Regular.ttf
-          curl -sSL -o assets/fonts/PlayfairDisplay-Italic.ttf https://github.com/google/fonts/raw/main/ofl/playfairdisplay/PlayfairDisplay-Italic%5Bwght%5D.ttf
-          fc-cache -f assets/fonts
-
-      - name: Install Dependencies
-        run: pip install -r requirements.txt
-
-      - name: Run Pipeline
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-liberation
+          npm install --no-save --no-package-lock --ignore-scripts @napi-rs/canvas@0.1.100
+          python -m pip install yt-dlp faster-whisper opencv-python-headless Pillow numpy requests Unidecode
+      - env:
+          GH_TOKEN: ${{ github.token }}
           YT_COOKIES: ${{ secrets.YT_COOKIES }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-        run: python run_pipeline.py
-
-      - name: Commit Queue & History
-        if: success()
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add posted_history.json daily_state.json pending_reels.json
-          git diff --staged --quiet || (git commit -m "Queue new viral reel" && git pull --rebase origin main && git push)
+          REEL_RIGHTS_JSON: ${{ secrets.REEL_RIGHTS_JSON }}
+          MODE: ${{ inputs.mode || 'render' }}
+        run: python gh_queue.py "$MODE"
