@@ -22,4 +22,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts @napi-rs/canvas@0.1.100
       - run: pip install numpy pillow requests opencv-python-headless
-      - run: python gl_motion.py && python -m unittest discover
+      - run: python gl_motion.py && python -m unittest discover -v
