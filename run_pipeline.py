@@ -185,10 +185,7 @@ def main():
 
     reel_id = uuid.uuid4().hex[:8]
     vid_asset, cov_asset, vid_url, cov_url = upload_release_assets(res["video_path"], res["cover_path"], reel_id)
-    send_telegram_approval(vid_asset, res["tg_caption"], reel_id, vid_url=vid_url, cover_path=cov_asset)
-
-    pending = load_pending()
-    pending[reel_id] = {
+    item = {
         "clip_key": res["clip_key"],
         "asset_name": vid_asset,
         "cover_asset": cov_asset,
@@ -201,13 +198,20 @@ def main():
         "status": "pending",
         "reedit_count": 0,
     }
-    save_pending(pending)
+    if os.environ.get("REVIEW_DB"):
+        from ist_review import stage
+        stage(reel_id, item)
+    else:
+        send_telegram_approval(vid_asset, res["tg_caption"], reel_id, vid_url=vid_url, cover_path=cov_asset)
+        pending = load_pending()
+        pending[reel_id] = item
+        save_pending(pending)
     save_posted(res["clip_key"])
 
     for f in (vid_asset, cov_asset):
         if f and os.path.exists(f):
             os.remove(f)
-    print(f"Sent for approval: {reel_id}")
+    print(f"Prepared for review: {reel_id}")
 
 
 if __name__ == "__main__":
