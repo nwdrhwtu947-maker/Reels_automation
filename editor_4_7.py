@@ -545,7 +545,7 @@ def _build_zero_vibration_camera_track(vid_path, src_w, src_h, fps):
 
     for sc_idx, sc in enumerate(scenes):
         start_f = sc[0][0]
-        end_f = scenes[sc_idx + 1][0] if (sc_idx + 1 < len(scenes)) else f_idx
+        end_f = scenes[sc_idx + 1][0][0] if (sc_idx + 1 < len(scenes)) else f_idx
         valid_cxs = [box[0] for _, box, _ in sc if box is not None]
 
         if not valid_cxs:
