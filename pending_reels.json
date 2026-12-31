@@ -1146,5 +1146,59 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "32ea5a9c": {
+    "clip_key": "TsaqQncyIp0:376",
+    "asset_name": "reel_32ea5a9c.mp4",
+    "cover_asset": "cover_32ea5a9c.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_32ea5a9c.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_32ea5a9c.jpg",
+    "caption": "Jab Ek Chote Desh Ne USA Ko Aukat Dikha Di\n\nAmerica ne Cuba par kyun attack kiya aur kyu game ke rules inke liye alag hain? Jaaniye geopolitical sach.\n\nCredit: Abhi and Niyu\n#geopolitics #cuba #america #history #documentary #abhiandniyu",
+    "tg_caption": "🎬 Style 17 · contrast · 106s source\n🔥 <b>Jab Ek Chote Desh Ne USA Ko Aukat Dikha Di</b>\n🎙️ Abhi and Niyu | 🎭 deep_motivation | ⭐ 93/100\n\nAmerica ne Cuba par kyun attack kiya aur kyu game ke rules inke liye alag hain? Jaaniye geopolitical sach.\n💬 <i>First Comment:</i> Aapke hisaab se superpower countries ke liye rules alag kyun hote hain? 🌍👇",
+    "first_comment": "Aapke hisaab se superpower countries ke liye rules alag kyun hote hain? 🌍👇",
+    "meta": {
+      "creator": "Abhi and Niyu",
+      "video_id": "TsaqQncyIp0",
+      "title": "Trump attacked Cuba, but why? | Abhi and Niyu",
+      "mood": "deep_motivation",
+      "virality_score": 93,
+      "hook_start": 394,
+      "hook_end": 397,
+      "body_start": 376,
+      "body_end": 482,
+      "hook_text": "Ek chote nation ne USA ko aukat dikha di!",
+      "cover_hook": "USA VS CUBA",
+      "keywords": [
+        "humiiliation",
+        "superpower",
+        "cuba",
+        "america",
+        "rules",
+        "war",
+        "geopolitics"
+      ],
+      "look": "contrast",
+      "broll_moments": [
+        {
+          "offset": 12,
+          "duration": 3.0,
+          "anchor": "soldiers",
+          "query": "retro archival military troops marching"
+        },
+        {
+          "offset": 62,
+          "duration": 2.5,
+          "anchor": "sugar",
+          "query": "sugar cane plantation fields aerial view"
+        }
+      ],
+      "seo_title": "Jab Ek Chote Desh Ne USA Ko Aukat Dikha Di",
+      "seo_caption": "America ne Cuba par kyun attack kiya aur kyu game ke rules inke liye alag hain? Jaaniye geopolitical sach.",
+      "first_comment": "Aapke hisaab se superpower countries ke liye rules alag kyun hote hain? 🌍👇",
+      "hashtags": "#geopolitics #cuba #america #history #documentary #abhiandniyu",
+      "caption_preset": "17"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
