@@ -1254,5 +1254,59 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "e3c64614": {
+    "clip_key": "TsaqQncyIp0:694",
+    "asset_name": "reel_e3c64614.mp4",
+    "cover_asset": "cover_e3c64614.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_e3c64614.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_e3c64614.jpg",
+    "caption": "America ke double standards aur Cuba war ki sacchai\n\nJab doosre desho par attack ho toh justification, par America ke liye rules alag kyun? Geopolitics ki kadvi sachai.\n\nCredit: Abhi and Niyu\n#geopolitics #abhinandniyu #america #cuba #history #hindi",
+    "tg_caption": "🎬 Style 20 · contrast · 71s source\n🔥 <b>America ke double standards aur Cuba war ki sacchai</b>\n🎙️ Abhi and Niyu | 🎭 sad_betrayal | ⭐ 92/100\n\nJab doosre desho par attack ho toh justification, par America ke liye rules alag kyun? Geopolitics ki kadvi sachai.\n💬 <i>First Comment:</i> Aapke hisaab se superpowers ke liye rules alag kyun hote hain? 🤔👇",
+    "first_comment": "Aapke hisaab se superpowers ke liye rules alag kyun hote hain? 🤔👇",
+    "meta": {
+      "creator": "Abhi and Niyu",
+      "video_id": "TsaqQncyIp0",
+      "title": "Trump attacked Cuba, but why? | Abhi and Niyu",
+      "mood": "sad_betrayal",
+      "virality_score": 92,
+      "hook_start": 391,
+      "hook_end": 394,
+      "body_start": 694,
+      "body_end": 765,
+      "hook_text": "USA ka sabse humiliating military campaign!",
+      "cover_hook": "America ke Double Standards",
+      "keywords": [
+        "war",
+        "america",
+        "cuba",
+        "trump",
+        "history",
+        "rules",
+        "power"
+      ],
+      "look": "contrast",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3.0,
+          "anchor": "america",
+          "query": "vintage white house aerial view"
+        },
+        {
+          "offset": 32,
+          "duration": 2.5,
+          "anchor": "afghanistan",
+          "query": "empty dusty desert landscape road"
+        }
+      ],
+      "seo_title": "America ke double standards aur Cuba war ki sacchai",
+      "seo_caption": "Jab doosre desho par attack ho toh justification, par America ke liye rules alag kyun? Geopolitics ki kadvi sachai.",
+      "first_comment": "Aapke hisaab se superpowers ke liye rules alag kyun hote hain? 🤔👇",
+      "hashtags": "#geopolitics #abhinandniyu #america #cuba #history #hindi",
+      "caption_preset": "20"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
