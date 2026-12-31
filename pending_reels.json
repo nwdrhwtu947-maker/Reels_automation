@@ -912,5 +912,53 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "7c27dd86": {
+    "clip_key": "zh2LrvaA3sU:20",
+    "asset_name": "reel_7c27dd86.mp4",
+    "cover_asset": "cover_7c27dd86.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_7c27dd86.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_7c27dd86.jpg",
+    "caption": "Why 2027 Will Change Everything for Your Job 🚨\n\nThe brutal truth about AI and upcoming global crisis. Are you ready to survive?\n\nCredit: Dostcast\n#podcast #ai #jobcrisis #mindset #hustle #dostcast #viralreels",
+    "tg_caption": "🔥 <b>Why 2027 Will Change Everything for Your Job 🚨</b>\n🎙️ Dostcast | 🎭 hustle_attitude | ⭐ 93/100\n\nThe brutal truth about AI and upcoming global crisis. Are you ready to survive?\n💬 <i>First Comment:</i> Aapka job kitna safe hai AI se? 🤖👇",
+    "first_comment": "Aapka job kitna safe hai AI se? 🤖👇",
+    "meta": {
+      "creator": "Dostcast",
+      "video_id": "zh2LrvaA3sU",
+      "title": "Why Everyone Says 2027 Will Be a Bad Year",
+      "mood": "hustle_attitude",
+      "virality_score": 93,
+      "hook_start": 23,
+      "hook_end": 26,
+      "body_start": 20,
+      "body_end": 85,
+      "hook_text": "YOU ARE REPLACEABLE RIGHT NOW",
+      "cover_hook": "AI REPLACING JOBS",
+      "bgm_query": "powerful techno bass boosted attitude instrumental bgm",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 3,
+          "query": "wolf of wall street walking office cinematic"
+        },
+        {
+          "offset": 22,
+          "duration": 3,
+          "query": "cyberpunk city neon lights aesthetic dark"
+        },
+        {
+          "offset": 45,
+          "duration": 3,
+          "query": "hacker typing fast matrix code green screen"
+        }
+      ],
+      "seo_title": "Why 2027 Will Change Everything for Your Job 🚨",
+      "seo_caption": "The brutal truth about AI and upcoming global crisis. Are you ready to survive?",
+      "first_comment": "Aapka job kitna safe hai AI se? 🤖👇",
+      "hashtags": "#podcast #ai #jobcrisis #mindset #hustle #dostcast #viralreels",
+      "caption_preset": "9"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
