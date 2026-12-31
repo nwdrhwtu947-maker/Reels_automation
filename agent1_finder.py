@@ -3,6 +3,9 @@ import re
 import json
 import glob
 import random
+import sys
+import podcast_inbox
+from importlib.metadata import version, PackageNotFoundError
 import math
 import tempfile
 from collections import Counter
@@ -32,7 +35,9 @@ DAILY_MOODS = [
 
 POSTED_FILE = "posted_history.json"
 DAILY_STATE_FILE = "daily_state.json"
-COOKIES_FILE = "cookies.txt"
+_cookie_dir = tempfile.TemporaryDirectory()
+COOKIES_FILE = os.path.join(_cookie_dir.name, "cookies.txt")
+_public_ids = set()
 
 
 def _today_ist():
@@ -86,23 +91,31 @@ def save_daily_usage(creator, mood):
 
 def _setup_cookies():
     raw = os.environ.get("YT_COOKIES", "").strip()
-    if raw:
-        with open(COOKIES_FILE, "w", encoding="utf-8") as f:
-            f.write(raw)
-        return True
-    return False
+    if not raw:
+        print("Public sources: no cookie file configured")
+        return False
+    raw = raw.lstrip("\ufeff").replace("\r\n", "\n")
+    if "\n" not in raw and r"\n" in raw:
+        raw = raw.replace(r"\n", "\n").replace(r"\t", "\t")
+    if not raw.startswith(("# Netscape HTTP Cookie File", "# HTTP Cookie File")) or not any(
+            len(line.split("\t")) == 7 for line in raw.splitlines()):
+        print("YT_COOKIES is not Netscape format. Using public sources only.")
+        return False
+    with open(COOKIES_FILE, "w", encoding="utf-8") as f:
+        f.write(raw + "\n")
+    return True
 
 
 def _yt_cmd(has_cookies):
-    cmd = ["yt-dlp", "--remote-components", "ejs:github", "--no-warnings"]
+    cmd = [sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-progress"]
     if has_cookies and os.path.exists(COOKIES_FILE):
         cmd += ["--cookies", COOKIES_FILE]
     return cmd
 
 
 def _fetch_channel_videos(channel_url, limit=10):
-    cmd = [
-        "yt-dlp", "--flat-playlist", "--dump-single-json",
+    cmd = _yt_cmd(False) + [
+        "--flat-playlist", "--dump-single-json",
         "--playlist-end", str(limit), channel_url
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
@@ -146,14 +159,35 @@ def _reason(stderr):
     # Never print raw downloader output, signed URLs, or cookie contents.
     detail = (stderr or "").lower()
     for marker, label in (
-        ("429", "rate limited"), ("too many requests", "rate limited"),
-        ("sign in", "authentication required"), ("cookies", "cookie error"),
-        ("403", "access denied"), ("private video", "access denied"),
+        ("http error 429", "rate limited"), ("too many requests", "rate limited"),
+        ("sign in", "authentication required"), ("cookie file", "cookie error"), ("cookies are no longer valid", "cookie error"),
+        ("http error 403", "access denied"), ("private video", "access denied"),
+        ("no such option", "incompatible downloader"),
+        ("invalid remote component", "incompatible downloader"),
+        ("challenge solving failed", "JS challenge failed"),
+        ("signature solving failed", "JS signature failed"),
+        ("po token", "source token required"),
+        ("requested format", "format unavailable"),
+        ("no video formats", "no video formats"),
+        ("unable to download subtitles", "subtitle request failed"),
+        ("video unavailable", "unavailable"),
+        ("certificate verify", "TLS validation failed"),
+        ("blocking requests", "source blocked request"),
+        ("isn't available", "unavailable"),
+        ("unable to download api", "API request failed"),
+        ("name resolution", "DNS failure"),
         ("not available", "unavailable"), ("timed out", "timeout"),
         ("javascript runtime", "missing JS runtime"),
     ):
         if marker in detail:
             return label
+    code = re.search(r"http error (\d{3})\b", detail)
+    if code:
+        return "HTTP " + code[1]
+    for marker in ("extractorerror", "typeerror", "valueerror", "keyerror",
+                   "permissionerror", "modulenotfounderror", "ffmpeg", "traceback"):
+        if marker in detail:
+            return marker
     return "download failed"
 
 
@@ -206,21 +240,30 @@ def _speech_transcript(video_id, has_cookies):
                  if not f.endswith((".part", ".ytdl", ".temp"))]
         if proc.returncode or not files:
             raise TranscriptUnavailable(_reason(proc.stderr))
-        segments, _ = _speech_model().transcribe(
-            files[0], task="transcribe", beam_size=1, vad_filter=True,
-        )
-        lines = []
-        for seg in segments:
-            if seg.start >= 360:
-                break
-            if seg.text.strip():
-                lines.append(f"[{int(seg.start)}-{min(360, math.ceil(seg.end))}] {seg.text.strip()}")
-        return "\n".join(lines)
+        return _transcribe(files[0])
+
+
+def _transcribe(path):
+    segments, _ = _speech_model().transcribe(
+        path, task="transcribe", beam_size=1, vad_filter=True,
+    )
+    lines = []
+    for seg in segments:
+        if seg.start >= 360:
+            break
+        if seg.text.strip():
+            lines.append(f"[{int(seg.start)}-{min(360, math.ceil(seg.end))}] {seg.text.strip()}")
+    return "\n".join(lines)
 
 
 def find_podcast_candidates(max_candidates=3):
     """Roz alag creator + mood pick karke top podcast transcripts return karta hai."""
     has_cookies = _setup_cookies()
+    for dependency in ("yt-dlp", "yt-dlp-ejs"):
+        try:
+            print(dependency, version(dependency))
+        except PackageNotFoundError:
+            print(dependency, "missing")
     posted = load_posted()
     daily = load_daily_state()
 
@@ -236,6 +279,8 @@ def find_podcast_candidates(max_candidates=3):
     failures = Counter()
     fallback_left = 3
     seen = set()
+    public_probe_done = False
+    checked_backup = False
     for creator, ch_url in (fresh_channels + rest_channels):
         try:
             videos = _fetch_channel_videos(ch_url, limit=8)
@@ -248,6 +293,11 @@ def find_podcast_candidates(max_candidates=3):
             vid_clips = [p for p in posted if p == vid or p.startswith(f"{vid}:")]
             if vid in seen or vid in posted or len(vid_clips) >= 5:
                 continue
+            if len(seen) >= 6 and not candidates and not checked_backup:
+                checked_backup = True
+                backup = podcast_inbox.backup(posted, target_mood, _transcribe)
+                if backup:
+                    return backup
             seen.add(vid)
             print(f"Scanning [{creator}] {vid} | {title}", flush=True)
             for source, fetch in (("subtitles", _fetch_transcript_fast), ("speech", _speech_transcript)):
@@ -257,7 +307,19 @@ def find_podcast_candidates(max_candidates=3):
                     fallback_left -= 1
                 reason = None
                 try:
-                    transcript = fetch(vid, has_cookies)
+                    try:
+                        transcript = fetch(vid, has_cookies and vid not in _public_ids)
+                    except TranscriptUnavailable as error:
+                        if public_probe_done or not has_cookies or str(error) not in (
+                                "cookie error", "download failed", "format unavailable"):
+                            raise
+                        # Public channel entries can work without a broken session.
+                        public_probe_done = True
+                        _public_ids.add(vid)
+                        print(f"{vid} checking public source without cookie file")
+                        transcript = fetch(vid, False)
+                        if transcript:
+                            has_cookies = False
                     if len(transcript) <= 1000:
                         reason = "too short" if transcript else "empty"
                 except TranscriptUnavailable as exc:
@@ -272,10 +334,15 @@ def find_podcast_candidates(max_candidates=3):
                     if reason == "rate limited":
                         if candidates:
                             return candidates
+                        backup = [] if checked_backup else podcast_inbox.backup(posted, target_mood, _transcribe)
+                        if backup:
+                            return backup
                         raise RuntimeError("YouTube rate limited requests (429). Pause before a new run.")
                     if reason in ("authentication required", "cookie error", "access denied"):
                         break
                     continue
+                if not has_cookies:
+                    _public_ids.add(vid)
                 print(f"{vid} selected via {source} ({len(transcript)} characters)", flush=True)
                 candidates.append({
                     "creator": creator,
@@ -292,15 +359,20 @@ def find_podcast_candidates(max_candidates=3):
             break
 
     if not candidates:
+        backup = [] if checked_backup else podcast_inbox.backup(posted, target_mood, _transcribe)
+        if backup:
+            return backup
         raise RuntimeError(f"No usable podcast transcript across {len(seen)} videos. "
-                           f"Diagnostics: {dict(failures)}. Check source availability and YT_COOKIES.")
+                           f"Diagnostics: {dict(failures)}. See SOURCE_RECOVERY.md for runner checks and MP4 backup.")
     return candidates
 
 
 def download_section(video_id, start_sec, end_sec, out_path):
-    has_cookies = _setup_cookies()
+    has_cookies = video_id not in _public_ids and _setup_cookies()
     buf_start = max(0, int(start_sec) - 3)
     buf_end = int(end_sec) + 3
+    if video_id.startswith(podcast_inbox.PREFIX) and video_id.lower().endswith(".mp4"):
+        return podcast_inbox.section(video_id, buf_start, buf_end, out_path)
     url = f"https://www.youtube.com/watch?v={video_id}"
 
     cmd = _yt_cmd(has_cookies) + [
