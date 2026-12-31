@@ -1003,5 +1003,48 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "0d39bc78": {
+    "clip_key": "xYti9iy4kmc:120",
+    "asset_name": "reel_0d39bc78.mp4",
+    "cover_asset": "cover_0d39bc78.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_0d39bc78.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_0d39bc78.jpg",
+    "caption": "The Brutal Truth About How People Judge Your Clothes 🥀\n\nWe pretend fashion doesn't matter, but your clothes are screaming your insecurities. 💯\n\nCredit: Think School\n#fashion #psychology #deepthoughts #mindset #thoughtschool",
+    "tg_caption": "🔥 <b>The Brutal Truth About How People Judge Your Clothes 🥀</b>\n🎙️ Think School | 🎭 sad_betrayal | ⭐ 88/100\n\nWe pretend fashion doesn't matter, but your clothes are screaming your insecurities. 💯\n💬 <i>First Comment:</i> Agree or disagree? Drop your thoughts below! 👇",
+    "first_comment": "Agree or disagree? Drop your thoughts below! 👇",
+    "meta": {
+      "creator": "Think School",
+      "video_id": "xYti9iy4kmc",
+      "title": "The Science of Fashion: 5 Steps to Build a Signature Style Nobody Can Copy",
+      "mood": "sad_betrayal",
+      "virality_score": 88,
+      "hook_start": 133,
+      "hook_end": 137,
+      "body_start": 120,
+      "body_end": 175,
+      "hook_text": "We all say we don't judge... but we do.",
+      "cover_hook": "THE HIDDEN PAIN",
+      "bgm_query": "sad emotional piano instrumental slowed reverb hindi",
+      "broll_moments": [
+        {
+          "offset": 3,
+          "duration": 3,
+          "query": "judging eyes looking down cinematic"
+        },
+        {
+          "offset": 15,
+          "duration": 3,
+          "query": "lonely man standing in crowd aesthetic"
+        }
+      ],
+      "seo_title": "The Brutal Truth About How People Judge Your Clothes 🥀",
+      "seo_caption": "We pretend fashion doesn't matter, but your clothes are screaming your insecurities. 💯",
+      "first_comment": "Agree or disagree? Drop your thoughts below! 👇",
+      "hashtags": "#fashion #psychology #deepthoughts #mindset #thoughtschool",
+      "caption_preset": "11"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
