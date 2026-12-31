@@ -4,30 +4,21 @@ from roman_captions import romanize
 import time
 import math
 import random
-import inspect
 import tempfile
+from pathlib import Path
 import subprocess
 import requests
 import numpy as np
 import cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-from faster_whisper import WhisperModel
-from google import genai
-from agent1_finder import fetch_online_bgm, fetch_online_broll
+from agent1_finder import _speech_model
+import studio
 
 OUT_W, OUT_H = 1080, 1920
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 # Samsaam-inspired 3D Glow & Flow caption templates
 TEMPLATES = ["aura_glow_flow", "shamani_3d_gold", "cyan_kinetic_flow", "editorial_glass_card"]
-
-MOOD_GRADES = {
-    "sad_betrayal":    "eq=contrast=1.08:saturation=0.80:brightness=-0.02,colorbalance=bs=0.05:bm=0.03",
-    "hustle_attitude": "eq=contrast=1.13:saturation=0.94:brightness=-0.01,colorbalance=rs=0.03:bs=0.04",
-    "money_business":  "eq=contrast=1.11:saturation=1.05:brightness=-0.01",
-    "deep_motivation": "eq=contrast=1.08:saturation=1.08:brightness=0.00,colorbalance=rm=0.02:gm=0.01",
-    "funny_roast":     "eq=contrast=1.05:saturation=1.15:brightness=0.02",
-}
 
 TEMPLATE_PALETTES = {
     "aura_glow_flow": {
@@ -174,7 +165,7 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
     Word-level Whisper timestamps -> 1-3 word flow cards with exact per-word start/end times,
     plus a clean sentence-end timestamp so the reel never cuts off mid-sentence.
     """
-    model = WhisperModel("base", device="cpu", compute_type="int8")
+    model = _speech_model()
     segs, _ = model.transcribe(wav_path, task="transcribe", word_timestamps=True)
 
     raw_words = []
@@ -219,6 +210,7 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
     api_key = os.environ.get("GEMINI_API_KEY", "")
 
     def suggest(prompt):
+        from google import genai
         client = genai.Client(api_key=api_key)
         return client.models.generate_content(model=GEMINI_MODEL, contents=prompt).text
 
@@ -443,7 +435,7 @@ def _build_zero_vibration_camera_track(vid_path, src_w, src_h, fps):
     - Detects hard scene cuts via histogram difference.
     - Never averages 2 distant faces (which cuts both faces in half); locks onto dominant/primary face.
     - Within each scene, if face stays inside a deadzone, locks camera 100% steady (ZERO vibration).
-    - Guarantees full face stays inside the 9:16 crop window with safe padding so face is never cut.
+    - Track sustained lower-face activity to select between visible speakers.
     """
     cap = cv2.VideoCapture(vid_path)
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
@@ -458,7 +450,8 @@ def _build_zero_vibration_camera_track(vid_path, src_w, src_h, fps):
     step = max(1, int(round(fps / 3.0)))
     samples = []
     prev_hist = None
-    prev_cx = src_w / 2.0
+    speaker = studio.Speaker()
+    faces, brightness = {}, []
 
     f_idx = 0
     while True:
@@ -478,26 +471,17 @@ def _build_zero_vibration_camera_track(vid_path, src_w, src_h, fps):
             prev_hist = hist
 
             boxes = _detect_face_boxes(frame, src_w, src_h)
-            chosen = None
-            if len(boxes) == 1:
-                chosen = boxes[0]
-            elif len(boxes) > 1:
-                boxes.sort(key=lambda b: b[2] * b[3], reverse=True)
-                if is_cut:
-                    chosen = boxes[0]
-                else:
-                    top_area = boxes[0][2] * boxes[0][3]
-                    near = [b for b in boxes if (b[2] * b[3]) >= 0.55 * top_area]
-                    chosen = min(near, key=lambda b: abs(b[0] - prev_cx))
-
-            if chosen is not None:
-                prev_cx = chosen[0]
+            chosen, switched = speaker.choose(frame, boxes, is_cut)
+            is_cut = is_cut or switched
+            brightness.append(float(np.mean(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY))))
+            if chosen and len(boxes) == 1:
+                faces[f_idx//step] = (chosen[1]/src_h, chosen[3]/src_h)
             samples.append((f_idx, chosen, is_cut))
         f_idx += 1
     cap.release()
 
     if not samples:
-        return np.full(max(1, f_idx), src_w / 2.0, dtype=np.float32)
+        return None
 
     scenes = []
     cur_scene = [samples[0]]
@@ -548,7 +532,7 @@ def _build_zero_vibration_camera_track(vid_path, src_w, src_h, fps):
                 interp_x = np.convolve(padded, kernel, mode="valid")[:len(interp_x)]
             track[start_f:end_f] = np.clip(interp_x, min_cx, max_cx)
 
-    return track
+    return track, faces, step, brightness
 
 
 def _make_bottom_gradient(w=OUT_W, h=740, max_alpha=205):
@@ -611,22 +595,6 @@ def _concat_hook_body(hook_vid, body_vid, out_vid):
     ])
 
 
-def _safe_fetch_bgm(query, out_path):
-    if not query:
-        return None
-    try:
-        sig = inspect.signature(fetch_online_bgm)
-        req = [p for p in sig.parameters.values() if p.default is inspect.Parameter.empty]
-        res = fetch_online_bgm(query, out_path) if len(req) >= 2 else fetch_online_bgm(query)
-        if isinstance(res, str) and os.path.exists(res):
-            return res
-        if os.path.exists(out_path):
-            return out_path
-    except Exception as e:
-        print("BGM fetch skipped:", e)
-    return None
-
-
 def _fetch_pixabay_broll(query, out_path):
     """Fetches crisp HD stock B-roll from Pixabay if PIXABAY_API_KEY is configured."""
     api_key = os.environ.get("PIXABAY_API_KEY", "").strip()
@@ -662,7 +630,7 @@ def _fetch_pixabay_broll(query, out_path):
             if os.path.exists(out_path) and os.path.getsize(out_path) > 50000:
                 return out_path
     except Exception as e:
-        print("Pixabay B-roll fallback:", e)
+        print("Pixabay B-roll fallback:", type(e).__name__)
     return None
 
 
@@ -697,76 +665,27 @@ def _fetch_pexels_broll(query, out_path):
                     if os.path.exists(out_path) and os.path.getsize(out_path) > 50000:
                         return out_path
     except Exception as e:
-        print("Pexels B-roll fallback:", e)
+        print("Pexels B-roll fallback:", type(e).__name__)
     return None
 
 
 def _safe_fetch_broll(query, out_path, duration=3):
     if not query:
         return None
+    tokens = set(re.findall(r"[a-z0-9]{3,}", query.lower()))
+    local = sorted(Path("assets/broll").glob("*.mp4"))
+    if local:
+        matches, source = max((len(tokens.intersection(re.findall(r"[a-z0-9]{3,}", f.stem.lower()))), f)
+                              for f in local)
+        if matches:
+            return str(source)
     pb = _fetch_pixabay_broll(query, out_path)
     if pb:
         return pb
     px = _fetch_pexels_broll(query, out_path)
     if px:
         return px
-    try:
-        sig = inspect.signature(fetch_online_broll)
-        params = list(sig.parameters.values())
-        req = [p for p in params if p.default is inspect.Parameter.empty]
-        if len(req) >= 3:
-            res = fetch_online_broll(query, duration, out_path)
-        elif len(req) == 2:
-            p2 = params[1].name.lower()
-            if any(k in p2 for k in ("dur", "sec", "len", "time")):
-                res = fetch_online_broll(query, duration)
-            else:
-                res = fetch_online_broll(query, out_path)
-        else:
-            res = fetch_online_broll(query)
-        if isinstance(res, str) and os.path.exists(res):
-            return res
-        if os.path.exists(out_path):
-            return out_path
-    except Exception as e:
-        print("B-roll fetch skipped:", e)
     return None
-
-
-def _save_cover_image(frame_bgr, cover_hook, watermark, cover_path):
-    base = Image.fromarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)).convert("RGBA")
-    overlay = Image.new("RGBA", (OUT_W, OUT_H), (0, 0, 0, 70))
-    base.alpha_composite(overlay)
-
-    grad = _make_bottom_gradient(OUT_W, 950, max_alpha=225)
-    base.alpha_composite(Image.fromarray(grad, mode="RGBA"), (0, OUT_H - 950))
-
-    clean_hook = re.sub(r"[^A-Za-z0-9'?!., -]", "", (cover_hook or "")).strip().upper()
-    if clean_hook:
-        words = clean_hook.split()
-        if len(words) >= 3:
-            mid = len(words) // 2
-            lines = [" ".join(words[:mid]), " ".join(words[mid:])]
-        else:
-            lines = [clean_hook]
-
-        y = 1150
-        font = _load_font("bold", 114)
-        for idx, line in enumerate(lines):
-            is_last = (idx == len(lines) - 1)
-            fill = (255, 215, 70, 255) if is_last else (255, 255, 255, 255)
-            glow = (255, 170, 0, 210) if is_last else (255, 255, 255, 120)
-            sp, tw, th, pad = _render_3d_glow_word_sprite(line, font, fill, glow, (15, 10, 0, 235), glow_radius=16)
-            sp_img = Image.fromarray(sp, mode="RGBA")
-            base.alpha_composite(sp_img, ((OUT_W - sp.shape[1]) // 2, y - pad))
-            y += th + 28
-
-    if watermark:
-        wm = _render_badge_rgba(watermark, "serif", 42, (255, 255, 255, 195), (0, 0, 0, 160), 600, 100)
-        base.alpha_composite(Image.fromarray(wm, mode="RGBA"), ((OUT_W - 600) // 2, 1715))
-
-    base.convert("RGB").save(cover_path, "JPEG", quality=94)
-    return cover_path
 
 
 def process_clip_pro(
@@ -777,23 +696,18 @@ def process_clip_pro(
     hook_s=0,
     hook_e=0,
     mood="deep_motivation",
-    bgm_query="",
     hook_text="",
     cover_hook="",
     broll_moments=None,
     watermark="GL",
     template_override=None,
+    keywords=(), look="neutral", alternate_music=False,
 ):
     """
-    Studio-grade 9:16 Reel processor:
-    - Zero-vibration scene-locked face tracking (face never cut)
-    - Samsaam-style 3D Glow + Word-by-Word Flow animated captions
-    - Sentence-end clean cut (never cuts mid-sentence)
-    - Pixabay + Pexels + YouTube B-roll fallback
-    - Direct FFmpeg H.264 pipe (CRF 17) -> ZERO quality compromise (1080x1920 HD)
+    Vertical edit with speech-timed captions, adaptive grade and optional stock cutaways.
     Returns (video_path, cover_path).
     """
-    if mood not in MOOD_GRADES:
+    if mood not in ("sad_betrayal","hustle_attitude","money_business","deep_motivation","funny_roast"):
         mood = "deep_motivation"
 
     template = template_override or os.getenv("GL_CAPTION_PRESET")
@@ -856,16 +770,22 @@ def process_clip_pro(
 
         if not cards:
             raise RuntimeError("No timed words available for captions. Check transcription logs.")
+        cues = studio.emphasis(cards, keywords or [])
+        pushes = []
+        for cue in cues:
+            if cue > 1.5 and (not pushes or cue-pushes[-1] >= 6):
+                pushes.append(cue)
+        length = _get_duration(assembled_vid)
         flow_cards = []
         if template in TEMPLATES:
             flow_cards = [_build_flow_card_sprites(c, template) for c in cards]
 
         hook_badge = None
-        clean_hook = re.sub(r"[^A-Za-z0-9'?!., -]", "", (hook_text or "")).strip()[:44]
+        clean_hook = " ".join(romanize((hook_text or "").split())).strip()[:44]
         if clean_hook:
             hook_badge = _render_badge_rgba(
-                clean_hook.upper(), "heavy", 54,
-                fill=(255, 255, 255, 250), glow=(255, 190, 35, 200)
+                clean_hook.upper(), "heavy", min(54, int(1300/max(1,len(clean_hook)))),
+                fill=(255, 255, 255, 250), glow=(10, 23, 32, 180)
             )
 
         wm_badge = None
@@ -876,20 +796,19 @@ def process_clip_pro(
             )
 
         grad_rgba = _make_bottom_gradient()
-        bgm_path = _safe_fetch_bgm(bgm_query, os.path.join(tmpdir, "bgm.mp3"))
+        bgm_path = studio.music_for(mood, alternate_music)
 
         broll_clips = []
-        for idx, bm in enumerate(broll_moments[:4]):
+        broll_state = {}
+        for idx, (q, off, dur) in enumerate(studio.cutaways(broll_moments, cards, hook_dur, length)):
             try:
-                q = bm.get("query", "")
-                off = float(bm.get("offset", 0)) + hook_dur
-                dur = max(1.5, min(5.0, float(bm.get("duration", 3))))
                 b_out = os.path.join(tmpdir, f"broll_{idx}.mp4")
                 b_path = _safe_fetch_broll(q, b_out, duration=dur)
                 if b_path and os.path.exists(b_path):
                     b_cap = cv2.VideoCapture(b_path)
                     if b_cap.isOpened():
                         broll_clips.append((off, off + dur, b_cap))
+                        broll_state[id(b_cap)] = [b_cap.get(cv2.CAP_PROP_FPS) or 30, -1, None]
                     else:
                         b_cap.release()
             except Exception as e:
@@ -907,7 +826,10 @@ def process_clip_pro(
         cap.release()
 
         # Pass 1: Zero-vibration scene-locked face tracking
-        cam_track = _build_zero_vibration_camera_track(assembled_vid, src_w, src_h, fps)
+        tracking = _build_zero_vibration_camera_track(assembled_vid, src_w, src_h, fps)
+        cam_track, faces, step, samples = tracking or (None, {}, 1, [])
+        lut = studio.grade_lut(samples, look)
+        cover_score = -1
 
         # Pass 2: Direct FFmpeg H.264 pipe (NO low-quality mp4v intermediate!)
         cap = cv2.VideoCapture(assembled_vid)
@@ -945,19 +867,31 @@ def process_clip_pro(
                 cam_cx = float(cam_track[min(frame_idx, len(cam_track) - 1)]) if cam_track is not None else (src_w / 2.0)
                 out_frame = _crop_to_vertical(frame, cam_cx)
 
-                if cover_frame is None or (abs(t - (hook_dur + 2.5)) < (1.0 / fps)):
-                    cover_frame = out_frame.copy()
+                face = faces.get(frame_idx//step)
+                if cover_frame is None or (hook_dur <= t <= hook_dur+10 and frame_idx % step == 0):
+                    gray = cv2.resize(cv2.cvtColor(out_frame, cv2.COLOR_BGR2GRAY), (180, 320))
+                    score = (100 if face else 0) + min(85,cv2.Laplacian(gray,cv2.CV_64F).var()) - abs(gray.mean()-125)*.25
+                    if cover_frame is None or score > cover_score:
+                        cover_score = score
+                        cover_frame = cv2.LUT(out_frame, lut)
+                out_frame = studio.push_in(out_frame, t, pushes, face)
 
                 for bs_t, be_t, b_cap in broll_clips:
                     if bs_t <= t <= be_t:
-                        bret, bframe = b_cap.read()
-                        if not bret:
-                            b_cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                            bret, bframe = b_cap.read()
-                        if bret and bframe is not None:
-                            out_frame = _crop_to_vertical(bframe)
+                        state = broll_state[id(b_cap)]
+                        target = int((t-bs_t)*min(state[0],120))
+                        while state[1] < target:
+                            ok, image = b_cap.read()
+                            if not ok:
+                                state[2] = None
+                                break
+                            state[1] += 1
+                            state[2] = image
+                        if state[2] is not None:
+                            out_frame = _crop_to_vertical(state[2])
                         break
 
+                out_frame = cv2.LUT(out_frame, lut)
                 _alpha_blit(out_frame, grad_rgba, 0, OUT_H - grad_rgba.shape[0], opacity=1.0)
 
                 # Smooth slide-in hook badge
@@ -1030,53 +964,35 @@ def process_clip_pro(
             raise RuntimeError("Caption video encoding failed")
         if cover_frame is None:
             cover_frame = np.zeros((OUT_H, OUT_W, 3), dtype=np.uint8)
-        _save_cover_image(cover_frame, cover_hook or hook_text, watermark, cover_path)
+        title = " ".join(romanize((cover_hook or hook_text or "").split()))
+        studio.cover(cover_frame, title, watermark, cover_path, _load_font)
 
-        # Final High-Clarity 1080x1920 Export (CRF 17, 192k AAC - NO quality compromise)
-        v_enc_opts = [
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
-            "-profile:v", "high", "-level", "4.2",
-            "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
-            "-movflags", "+faststart", "-shortest", video_path
-        ]
-
-        grade = MOOD_GRADES[mood]
+        # The frames are already H.264. Copy the stream so the captions stay crisp.
+        inputs = ["ffmpeg", "-y", "-i", raw_h264, "-i", assembled_vid]
+        output = ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+                  "-movflags", "+faststart", "-shortest", video_path]
+        filters = ["[1:a]highpass=f=65,acompressor=threshold=0.16:ratio=2:attack=20:release=220:makeup=1.3[voice]"]
+        labels = ["[voice]"]
         try:
-            if bgm_path and os.path.exists(bgm_path):
-                fc = (
-                    f"[0:v]{grade},format=yuv420p[vout];"
-                    f"[1:a]volume=1.15[voice];"
-                    f"[2:a]volume=0.14[bgm];"
-                    f"[voice][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]"
-                )
-                _run([
-                    "ffmpeg", "-y",
-                    "-i", raw_h264,
-                    "-i", assembled_vid,
-                    "-stream_loop", "-1", "-i", bgm_path,
-                    "-filter_complex", fc,
-                    "-map", "[vout]", "-map", "[aout]",
-                    *v_enc_opts
-                ])
-            else:
-                _run([
-                    "ffmpeg", "-y",
-                    "-i", raw_h264,
-                    "-i", assembled_vid,
-                    "-vf", f"{grade},format=yuv420p",
-                    "-map", "0:v:0", "-map", "1:a:0?",
-                    *v_enc_opts
-                ])
-        except Exception as e:
-            print("Final mux fallback (voice only):", e)
-            _run([
-                "ffmpeg", "-y",
-                "-i", raw_h264,
-                "-i", assembled_vid,
-                "-vf", f"{grade},format=yuv420p",
-                "-map", "0:v:0", "-map", "1:a:0?",
-                *v_enc_opts
-            ])
+            events = [s for s, _, _ in broll_clips] + pushes[:3]
+            if hook_dur:
+                events.append(hook_dur)
+            fx = studio.transition_audio(os.path.join(tmpdir, "transitions.wav"), length, events)
+            if bgm_path:
+                inputs += ["-stream_loop", "-1", "-i", bgm_path]
+                filters += ["[voice]asplit=2[narration][key]",
+                            "[2:a]volume=0.12[bed]",
+                            "[bed][key]sidechaincompress=threshold=0.04:ratio=5:attack=15:release=400[ducked]"]
+                labels = ["[narration]", "[ducked]"]
+            if fx:
+                inputs += ["-i", fx]
+                labels.append(f"[{len(labels)+1}:a]")
+            mix = f"amix=inputs={len(labels)}:duration=first:normalize=0," if len(labels)>1 else ""
+            filters.append("".join(labels) + mix + "alimiter=limit=0.94:level=false:latency=true[aout]")
+            _run(inputs + ["-filter_complex", ";".join(filters), "-map", "0:v", "-map", "[aout]"] + output)
+        except Exception as exc:
+            print("Voice-only fallback", type(exc).__name__)
+            _run(inputs[:6] + ["-map", "0:v", "-map", "1:a"] + output)
 
     size_mb = os.path.getsize(video_path) / (1024 * 1024) if os.path.exists(video_path) else 0
     print(f"Final Studio HD Reel ready: {video_path} ({size_mb:.2f} MB)")

@@ -16,8 +16,8 @@ def load_pending():
         try:
             with open(PENDING_FILE, "r", encoding="utf-8") as f:
                 return json.load(f)
-        except Exception:
-            pass
+        except (ValueError, OSError) as exc:
+            raise RuntimeError("Cannot read pending queue safely") from exc
     return {}
 
 
@@ -106,15 +106,18 @@ def _make_telegram_preview(video_path, reel_id):
     return video_path, False
 
 
-def send_telegram_approval(video_path, tg_caption, reel_id, vid_url=None, cover_path=None):
+def send_telegram_approval(video_path, tg_caption, reel_id, vid_url=None, cover_path=None, revision=0):
     token = os.environ["TELEGRAM_BOT_TOKEN"].strip()
     chat_id = os.environ["TELEGRAM_CHAT_ID"].strip()
+    key = f"{reel_id}:{revision}"
     markup = json.dumps({
         "inline_keyboard": [
-            [{"text": "✅ Upload IG + FB + YT", "callback_data": f"approve:{reel_id}"}],
+            [{"text": "✅ Upload IG + FB + YT", "callback_data": f"approve:{key}"}],
+            [{"text": name, "callback_data": f"{action}:{key}"}
+             for name, action in (("Podcast", "podcast"), ("Marker", "marker"), ("Aura Glow", "glow"))],
             [
-                {"text": "🔄 Re-Edit Style/Song", "callback_data": f"reedit:{reel_id}"},
-                {"text": "❌ Reject", "callback_data": f"reject:{reel_id}"},
+                {"text": "🔄 Re-Edit Style", "callback_data": f"reedit:{key}"},
+                {"text": "❌ Reject", "callback_data": f"reject:{key}"},
             ],
         ]
     })
@@ -152,7 +155,7 @@ def send_telegram_approval(video_path, tg_caption, reel_id, vid_url=None, cover_
                 r.raise_for_status()
                 return
             except Exception as e:
-                print(f"Telegram sendVideo attempt {attempt}/3 failed: {e}")
+                print(f"Telegram sendVideo attempt {attempt}/3 failed: {type(e).__name__}")
                 if attempt < 3:
                     time.sleep(5 * attempt)
 
@@ -183,11 +186,13 @@ def main():
     candidates = find_podcast_candidates(max_candidates=3)
     res = select_and_edit_reel(candidates)
 
+    pending = load_pending()
+    if any(old.get("clip_key") == res["clip_key"] for old in pending.values()):
+        raise RuntimeError("Clip already exists in the queue")
     reel_id = uuid.uuid4().hex[:8]
     vid_asset, cov_asset, vid_url, cov_url = upload_release_assets(res["video_path"], res["cover_path"], reel_id)
     send_telegram_approval(vid_asset, res["tg_caption"], reel_id, vid_url=vid_url, cover_path=cov_asset)
 
-    pending = load_pending()
     pending[reel_id] = {
         "clip_key": res["clip_key"],
         "asset_name": vid_asset,

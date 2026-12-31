@@ -9,7 +9,8 @@ Imagine an interview guest says *“Jaipur ka future sirf Jaipur tak limited nah
 | Telegram button | What happens next |
 | --- | --- |
 | **Upload IG + FB + YT** | The approval worker reserves the next available publishing slot and sends you the scheduled time. |
-| **Re-Edit Style/Song** | The editor uses the saved clip details to try another caption style and alternate music. Review the new preview before approving. |
+| **Re-Edit Style** | Cycle to the next style. Re-edits can use an alternate local track if available. Review the new preview before approving. |
+| **Podcast · Marker · Aura Glow** | Request preset 11, 8 or 19 directly. Use the newest preview for approval. |
 | **Reject** | The worker marks the draft as rejected and requests deletion of its release assets. |
 
 The worker checks Telegram on a 15-minute schedule. A button tap can take a few minutes to register.
@@ -54,7 +55,7 @@ GitHub Actions supplies the workflow token and repository name. The workflow ins
 1. Enable GitHub Actions in your fork. Open **Actions → Daily 5 Reels Automation → Run workflow** and select `main`.
 2. Open the **Run Pipeline** step. Look for `GL captions V2` followed by the preset number and name, then `Sent for approval` with the reel ID.
 3. Watch the Telegram preview. Check the opening sentence, speaker crop, caption spelling, music level and final cut.
-4. Try **Re-Edit Style/Song** or **Reject** on the test draft. To process the decision immediately, manually run **Telegram Approval, 5-Slot Queue & Auto Upload**. This also processes any other due uploads in the queue.
+4. Try **Re-Edit Style** or **Reject** on the test draft. To process the decision immediately, manually run **Telegram Approval, 5-Slot Queue & Auto Upload**. This also processes any other due uploads in the queue.
 
 ### 4. Connect the publishing destinations
 
@@ -66,7 +67,7 @@ Add the credentials for the accounts you manage before approving a live upload.
 | Facebook Reels | `META_ACCESS_TOKEN`, `FB_PAGE_ID` |
 | YouTube Shorts | `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN` |
 
-After the first scheduled upload, read the result for **each platform** in Telegram and check the destination accounts. A queue entry can say `published` even when an individual destination was skipped.
+After the first scheduled upload, read the result for **each platform** in Telegram and check the destination accounts. The worker snapshots fully configured destinations on the first attempt. It requires a receipt from each selected destination. Unconfigured platforms are skipped. An empty destination list requires review.
 
 ## Change the caption style
 
@@ -95,6 +96,34 @@ python gl_motion.py
 ```
 
 The first run may install the canvas dependency through npm. A successful check prints `52 presets passed`. It checks sample frames against the vertical canvas bounds. Watch a real preview to judge readability and timing.
+
+## Studio controls
+
+The default daily workflow and manual trigger stay the same. A fresh draft uses the new logic. Existing MP4 files retain their original edit.
+
+| Stage | Behavior and limits |
+| --- | --- |
+| Research | Rank recent eligible uploads within each configured YouTube channel using available views, age and recurring title terms. Missing timestamps use a common age estimate. This is a channel sample, not a YouTube-wide chart. |
+| Clip selection | Gemini proposes hooks, a mood, spoken keywords, a look and optional stock queries. The editor compares usable candidates and rejects the same source within 45 seconds of a saved start. Model scores are editorial estimates. |
+| Camera | The tracker uses visible lower-face motion and a two-sample switch threshold. It cannot identify speakers by voice. Review panels, profile shots and faces near the edges. |
+| Graphics | A selected keyword can get an underline or accent while active. Lower-third positioning and Roman Hinglish remain enabled. The cover uses frame sharpness, brightness and face evidence. |
+| Color and sound | Gemini suggests neutral, warm, cool or contrast. The renderer adapts exposure to sampled frames. Speech compression, a limiter and short noise swishes are local. |
+| Stock footage | Put licensed MP4s with descriptive filenames under `assets/broll/` or configure Pexels. A word match can shift the cutaway to the spoken anchor. Missing footage leaves the speaker visible. |
+| Music | Only use authorized audio in `assets/music/` with WAV, MP3 or M4A extensions. A filename starting with the selected mood gets priority. Without a track, the edit uses speech and transition effects. Never commit material you cannot distribute publicly. |
+| Feedback | After 48 hours the worker can record Instagram views by creator, mood and preset. Median views from the last 20 samples with at least three observations inform the analysis prompt. No model training or changes to preset rotation occur. |
+
+### Delivery recovery
+
+Use a dedicated Telegram chat. Anyone with access to its inline buttons may be able to approve a draft. The worker checks the chat ID and preview revision. A re-edit stages a new release asset before retiring the previous one.
+
+The worker requires permission to push queue state to main. A non-fast-forward push stops the worker. Check the latest queue and run a fresh worker on main. Never force-push an old queue. Platform requests with a saved receipt are skipped, and uncertain requests are held for manual verification.
+
+1. For `needs_review`, inspect the reel's `delivery` and `destinations` in the queue. Check the actual account before any retry.
+2. Keep confirmed IDs. For an already published post with a lost response, record its actual platform ID and mark that destination `sent`. For Instagram also set `ig_media_id`.
+3. Only after confirming a post is absent, clear that individual failed receipt. Fix missing credentials first. If the saved destination list is empty, remove that empty field so it can be rebuilt.
+4. Once verified, set the item back to `queued` with a future `scheduled_ist` time. Recheck each account after the worker runs.
+
+Use `python -m unittest discover` with the project dependencies installed. The tests use mocks for publishing. No external posts are required.
 
 ## Daily schedule
 

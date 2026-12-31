@@ -51,7 +51,7 @@ class Motion:
             raise
 
     def frame(self, card, t):
-        words = [dict(text=w['w'], start=w['s'], end=w['e']) for w in card['words']]
+        words = [dict(text=w['w'], keyword=bool(w.get('keyword')), start=w['s'], end=w['e']) for w in card['words']]
         words[-1]['end'] = max(words[-1]['end'], card['end'])
         self.proc.stdin.write((json.dumps([self.index, words, t]) + "\n").encode())
         self.proc.stdin.flush()
