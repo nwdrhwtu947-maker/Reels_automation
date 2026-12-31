@@ -960,5 +960,48 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "8991995f": {
+    "clip_key": "32IShClAn3w:1164",
+    "asset_name": "reel_8991995f.mp4",
+    "cover_asset": "cover_8991995f.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_8991995f.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_8991995f.jpg",
+    "caption": "Jab Europe ki thand ne halat kharab kar di! 🥶😂\n\nAesthetic Europe vlogs sound fun until the Arctic wind hits different! 💀\n\nCredit: BeerBiceps\n#beerbiceps #funny #europe #vlog #trending #minivlog",
+    "tg_caption": "🔥 <b>Jab Europe ki thand ne halat kharab kar di! 🥶😂</b>\n🎙️ BeerBiceps | 🎭 funny_roast | ⭐ 88/100\n\nAesthetic Europe vlogs sound fun until the Arctic wind hits different! 💀\n💬 <i>First Comment:</i> Bina jacket ke Europe jaoge toh yahi hoga na? 😂👇",
+    "first_comment": "Bina jacket ke Europe jaoge toh yahi hoga na? 😂👇",
+    "meta": {
+      "creator": "BeerBiceps",
+      "video_id": "32IShClAn3w",
+      "title": "Life of Rahi - Romantic Europe Vlog ♥️ | EP 08",
+      "mood": "funny_roast",
+      "virality_score": 88,
+      "hook_start": 1225,
+      "hook_end": 1231,
+      "body_start": 1164,
+      "body_end": 1243,
+      "hook_text": "Ooh god, ye ud jaegi!",
+      "cover_hook": "GALAT OUTFIT!",
+      "bgm_query": "funny punjabi beat instrumental slowed reverb",
+      "broll_moments": [
+        {
+          "offset": 2,
+          "duration": 3,
+          "query": "freezing cold wind meme reaction"
+        },
+        {
+          "offset": 18,
+          "duration": 3,
+          "query": "funny blowing away wind meme"
+        }
+      ],
+      "seo_title": "Jab Europe ki thand ne halat kharab kar di! 🥶😂",
+      "seo_caption": "Aesthetic Europe vlogs sound fun until the Arctic wind hits different! 💀",
+      "first_comment": "Bina jacket ke Europe jaoge toh yahi hoga na? 😂👇",
+      "hashtags": "#beerbiceps #funny #europe #vlog #trending #minivlog",
+      "caption_preset": "10"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
