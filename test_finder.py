@@ -7,6 +7,7 @@ import agent1_finder as finder
 
 class FinderTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(finder.os.environ, {"GH_TOKEN": ""}))
         for name, result in [
             ("_setup_cookies", False), ("load_posted", []),
             ("load_daily_state", {"creators": [], "moods": []}),
@@ -58,3 +59,32 @@ class FinderTests(unittest.TestCase):
                 finder.subprocess.TimeoutExpired("yt-dlp", 60), "abc " * 400]), \
              patch.object(finder, "_speech_transcript", return_value=""):
             self.assertEqual(finder.find_podcast_candidates()[0]["video_id"], "1")
+
+    def test_session_failure_retries_public_once(self):
+        with patch.object(finder, "_setup_cookies", return_value=True), \
+             patch.object(finder, "_public_ids", set()), \
+             patch.object(finder, "_fetch_transcript_fast", side_effect=[
+                 finder.TranscriptUnavailable("download failed"), "words " * 300]) as fetch:
+            self.assertEqual(finder.find_podcast_candidates()[0]["video_id"], "0")
+            self.assertEqual([x.args for x in fetch.call_args_list], [("0", True), ("0", False)])
+
+    def test_safe_errors(self):
+        for message, expected in [
+            ("HTTP Error 503: https://example.invalid/?secret=123", "HTTP 503"),
+            ("ERROR: no such option --remote-components", "incompatible downloader"),
+            ("WARNING: n challenge solving failed", "JS challenge failed"),
+            ("ERROR: sign in to confirm", "authentication required"),
+        ]:
+            self.assertEqual(finder._reason(message), expected)
+
+    def test_backup_after_failed_sources(self):
+        with patch.object(finder, "_fetch_transcript_fast", side_effect=finder.TranscriptUnavailable("download failed")), \
+             patch.object(finder, "_speech_transcript", side_effect=finder.TranscriptUnavailable("download failed")), \
+             patch.object(finder, "_fetch_channel_videos", return_value=[(str(i),"episode") for i in range(59)]), \
+             patch.object(finder.podcast_inbox, "backup", return_value=[{"video_id":"inbox_test.mp4"}]) as backup:
+            self.assertEqual(finder.find_podcast_candidates()[0]["video_id"], "inbox_test.mp4")
+            backup.assert_called_once()
+
+    def test_inbox_path_validation(self):
+        with self.assertRaises(ValueError):
+            finder.podcast_inbox._file("../secret.mp4")
