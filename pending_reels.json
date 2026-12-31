@@ -1100,5 +1100,51 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "8ef23a53": {
+    "clip_key": "DTbDop9bsDc:1195",
+    "asset_name": "reel_8ef23a53.mp4",
+    "cover_asset": "cover_8ef23a53.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_8ef23a53.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_8ef23a53.jpg",
+    "caption": "Jab Somali Log First Time Fan Dekhe! 🤯\n\nJab explorer ne Somalia ke logon se fan ke baare mein pucha, toh mila yeh shock karne wala jawab!\n\nCredit: RealHit\n#podcast #somalia #travel #mindset #hindi #viral",
+    "tg_caption": "🎬 Style 16 · neutral · 75s source\n🔥 <b>Jab Somali Log First Time Fan Dekhe! 🤯</b>\n🎙️ RealHit | 🎭 hustle_attitude | ⭐ 94/100\n\nJab explorer ne Somalia ke logon se fan ke baare mein pucha, toh mila yeh shock karne wala jawab!\n💬 <i>First Comment:</i> Aisi jagah rehna possible hai kya? 🥶👇",
+    "first_comment": "Aisi jagah rehna possible hai kya? 🥶👇",
+    "meta": {
+      "creator": "RealHit",
+      "video_id": "DTbDop9bsDc",
+      "title": "Africa's Most Dangerous Places, Somali Pirates & Surviving Club Kidnappings Ft. Raja | RealHit",
+      "mood": "hustle_attitude",
+      "virality_score": 94,
+      "hook_start": 1204,
+      "hook_end": 1207,
+      "body_start": 1195,
+      "body_end": 1270,
+      "hook_text": "Fan toh kabhi socha hi nahi!",
+      "cover_hook": "FAN HAI KYA?",
+      "keywords": [
+        "fann",
+        "india",
+        "padhai",
+        "soch",
+        "garmi"
+      ],
+      "look": "neutral",
+      "broll_moments": [
+        {
+          "offset": 5.0,
+          "duration": 2.5,
+          "anchor": "fann",
+          "query": "vintage desk fan spinning in a hot room"
+        }
+      ],
+      "seo_title": "Jab Somali Log First Time Fan Dekhe! 🤯",
+      "seo_caption": "Jab explorer ne Somalia ke logon se fan ke baare mein pucha, toh mila yeh shock karne wala jawab!",
+      "first_comment": "Aisi jagah rehna possible hai kya? 🥶👇",
+      "hashtags": "#podcast #somalia #travel #mindset #hindi #viral",
+      "caption_preset": "16"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
