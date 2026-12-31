@@ -1200,5 +1200,59 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "be10e5ef": {
+    "clip_key": "mM37qrSurqo:1345",
+    "asset_name": "reel_be10e5ef.mp4",
+    "cover_asset": "cover_be10e5ef.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_be10e5ef.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_be10e5ef.jpg",
+    "caption": "Bharat Ke Kinare Chhupe Billions of Dollars!\n\nSamandar ki gehraiyon aur mandiron ke andar chhupa hai aisi daulat jiska koi anuman nahi laga sakta.\n\nCredit: Ranveer Allahbadia\n#history #ancientindia #wealth #mystery #podcast",
+    "tg_caption": "🎬 Style 19 · contrast · 73s source\n🔥 <b>Bharat Ke Kinare Chhupe Billions of Dollars!</b>\n🎙️ Ranveer Allahbadia | 🎭 money_business | ⭐ 94/100\n\nSamandar ki gehraiyon aur mandiron ke andar chhupa hai aisi daulat jiska koi anuman nahi laga sakta.\n💬 <i>First Comment:</i> Aisa khazana dekh kar aapka kya reaction hoga? 💰🇮🇳",
+    "first_comment": "Aisa khazana dekh kar aapka kya reaction hoga? 💰🇮🇳",
+    "meta": {
+      "creator": "Ranveer Allahbadia",
+      "video_id": "mM37qrSurqo",
+      "title": "India's Lost Past - Govt Needs To Watch - Dwarka Drowning, Delhi & More | History Special | TRS",
+      "mood": "money_business",
+      "virality_score": 94,
+      "hook_start": 1355,
+      "hook_end": 1359,
+      "body_start": 1345,
+      "body_end": 1418,
+      "hook_text": "Samandar ke niche khazana?",
+      "cover_hook": "INDIA KE KHAZANE",
+      "keywords": [
+        "billions",
+        "dollars",
+        "khazana",
+        "samandar",
+        "jahaaz",
+        "doba",
+        "gold"
+      ],
+      "look": "contrast",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 2.5,
+          "anchor": "dollars",
+          "query": "underwater treasure chest with gold coins"
+        },
+        {
+          "offset": 22,
+          "duration": 3.0,
+          "anchor": "temple",
+          "query": "ancient indian temple gold vault doors"
+        }
+      ],
+      "seo_title": "Bharat Ke Kinare Chhupe Billions of Dollars!",
+      "seo_caption": "Samandar ki gehraiyon aur mandiron ke andar chhupa hai aisi daulat jiska koi anuman nahi laga sakta.",
+      "first_comment": "Aisa khazana dekh kar aapka kya reaction hoga? 💰🇮🇳",
+      "hashtags": "#history #ancientindia #wealth #mystery #podcast",
+      "caption_preset": "19"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
