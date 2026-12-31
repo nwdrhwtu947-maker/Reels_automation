@@ -1046,5 +1046,59 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "1d68293d": {
+    "clip_key": "5WOTYJKKits:1912",
+    "asset_name": "reel_1d68293d.mp4",
+    "cover_asset": "cover_1d68293d.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_1d68293d.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_1d68293d.jpg",
+    "caption": "Why Commitment Scares Modern Achievers | Nikhil Kamath Podcast\n\nWe change every single year, so why lock yourself into a lifelong societal construct? Real talk on modern freedom.\n\nCredit: Nikhil Kamath\n#mindset #podcast #relationships #growth #life",
+    "tg_caption": "🎬 Style 15 · contrast · 113s source\n🔥 <b>Why Commitment Scares Modern Achievers | Nikhil Kamath Podcast</b>\n🎙️ Nikhil Kamath | 🎭 money_business | ⭐ 93/100\n\nWe change every single year, so why lock yourself into a lifelong societal construct? Real talk on modern freedom.\n💬 <i>First Comment:</i> Do you agree with changing your mind as you grow, or is commitment non-negotiable? Drop your thoughts 👇",
+    "first_comment": "Do you agree with changing your mind as you grow, or is commitment non-negotiable? Drop your thoughts 👇",
+    "meta": {
+      "creator": "Nikhil Kamath",
+      "video_id": "5WOTYJKKits",
+      "title": "Do You Need Marriage to Be Happy? | Ranbir Kapoor, KL Rahul & More | Stitch’d",
+      "mood": "money_business",
+      "virality_score": 93,
+      "hook_start": 1964,
+      "hook_end": 1969,
+      "body_start": 1912,
+      "body_end": 2025,
+      "hook_text": "She's 70, doesn't have kids. Are you lonely?",
+      "cover_hook": "WHY I WONT COMMIT",
+      "keywords": [
+        "transient",
+        "change",
+        "commit",
+        "person",
+        "life",
+        "version",
+        "altruistic"
+      ],
+      "look": "contrast",
+      "broll_moments": [
+        {
+          "offset": 10,
+          "duration": 2.5,
+          "anchor": "person",
+          "query": "thoughtful person looking out window city view"
+        },
+        {
+          "offset": 45,
+          "duration": 2.5,
+          "anchor": "life",
+          "query": "elderly woman smiling peacefully reading a book"
+        }
+      ],
+      "seo_title": "Why Commitment Scares Modern Achievers | Nikhil Kamath Podcast",
+      "seo_caption": "We change every single year, so why lock yourself into a lifelong societal construct? Real talk on modern freedom.",
+      "first_comment": "Do you agree with changing your mind as you grow, or is commitment non-negotiable? Drop your thoughts 👇",
+      "hashtags": "#mindset #podcast #relationships #growth #life",
+      "caption_preset": "15"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
