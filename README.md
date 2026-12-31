@@ -39,10 +39,19 @@ To use one look across a series, put its number in [caption_preset.txt](caption_
 
 1. **Find a moment.** The [finder](agent1_finder.py) checks eligible episodes for subtitles. If a track is missing, it can transcribe a short audio sample. [Gemini helps select](agent2_editor.py) a hook, the main excerpt and a suggested post caption.
 2. **Build the draft.** The editor trims pauses, follows the speaker for a vertical crop, adds timed captions and renders an MP4 with FFmpeg. Check the framing when several guests share a shot.
-3. **Review on your phone.** Telegram gives you three choices. Approve the draft for a publishing slot, request a re-edit with a different style and music, or reject it.
+3. **Review on your phone.** Try Podcast, Marker or Aura Glow directly on a new Telegram preview, cycle to the next style, approve a publishing slot or reject the draft.
 4. **Check the result.** The [approval worker](approval_worker.py) checks the queue every 15 minutes. Confirm the outcome for each connected account in the [publishing guide](docs/SETUP.md#4-connect-the-publishing-destinations).
 
 **Why “Daily 5”?** GitHub Actions schedules five draft attempts a day. Each run can produce one draft. Publication depends on source availability, successful rendering, approval and platform access.
+
+## Studio editing and delivery
+
+- **Cut to the idea.** Rank recent long-form uploads from your source channels, compare candidate hooks against transcript timestamps and time stock shots to spoken keywords.
+- **Follow the speaker.** Lower-face movement helps choose a subject in interview shots. A gentle push-in emphasizes selected words on suitable single-speaker shots.
+- **Finish the edit.** Exposure-aware color adjustment runs before captions. The editor selects a sharp cover frame, fits a short headline, adds quiet transition sounds and lowers optional local music under speech.
+- **Track each upload.** The worker records an intent before contacting each destination and saves the returned media ID. An ambiguous result pauses for review.
+
+Read [studio controls and recovery](docs/SETUP.md#studio-controls) before enabling upload credentials.
 
 ## Start here
 

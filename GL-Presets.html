@@ -196,6 +196,12 @@ window.draw=function(index,words,t,w=720,h=1280,band=false){
     stroke(()=>{c.moveTo(-a/2,.55*fs);c.quadraticCurveTo(0,.42*fs,a*(.5-u),.5*fs);if(fx==='scribble')c.lineTo(-a*.36,.67*fs)},index===22?'#ff9e47':accent,Math.max(2,fs*.045))
    }
    if(fx==='gradient'||fx==='shine'){let g=c.createLinearGradient(0,-fs*.38,0,fs*.39);g.addColorStop(0,accent);g.addColorStop(fx==='shine'?.48:.64,fx==='shine'?'white':accent);g.addColorStop(1,fx==='shine'?accent:'#edffdf');color=g}
+   if(words[i].keyword && live && !['marker','strip','pill','berry','blue','frame','underline','scribble'].includes(fx)){
+    const width=a*(1-u)
+    c.fillStyle='#95ffce'
+    c.fillRect(-width/2,fs*.56,width,Math.max(2,fs*.044))
+    if(color==='#fff' && fx!=='hollow')color='#a0ffdc'
+   }
    c.scale(squeeze,1)
    const text=texts[k]
    if(fx==='rgb'||fx==='depth'){

@@ -35,17 +35,23 @@ def upload_instagram_reel(video_url, caption, cover_url=None, first_comment=None
             raise RuntimeError(f"IG processing error: {st}")
         time.sleep(8)
 
+    else:
+        raise TimeoutError("Instagram processing has not completed")
+
     pub = requests.post(f"{GRAPH}/{ig_id}/media_publish", data={"creation_id": cid, "access_token": token}, timeout=60).json()
     if "id" not in pub:
         raise RuntimeError(f"IG publish failed: {pub}")
     media_id = pub["id"]
 
-    if first_comment:
-        requests.post(
-            f"{GRAPH}/{media_id}/comments",
-            data={"message": first_comment[:1000], "access_token": token},
-            timeout=30
-        )
+    try:
+        if first_comment:
+            requests.post(
+                f"{GRAPH}/{media_id}/comments",
+                data={"message": first_comment[:1000], "access_token": token},
+                timeout=30
+            )
+    except requests.RequestException:
+        print("Optional first comment failed after upload")
     return media_id, f"IG Live ({media_id})"
 
 
@@ -78,8 +84,11 @@ def upload_facebook_reel(video_url, caption, first_comment=None):
     if not fin.get("success"):
         raise RuntimeError(f"FB publish failed: {fin}")
 
-    if first_comment:
-        requests.post(f"{GRAPH}/{vid_id}/comments", data={"message": first_comment[:1000], "access_token": token}, timeout=30)
+    try:
+        if first_comment:
+            requests.post(f"{GRAPH}/{vid_id}/comments", data={"message": first_comment[:1000], "access_token": token}, timeout=30)
+    except requests.RequestException:
+        print("Optional first comment failed after upload")
     return vid_id, f"FB Live ({vid_id})"
 
 
@@ -151,18 +160,13 @@ def fetch_ig_reel_views(ig_media_id):
     return None
 
 
-def publish_everywhere(item):
-    video_url = item["video_url"]
-    cover_url = item.get("cover_url")
-    caption = item["caption"]
-    first_comment = item.get("first_comment", "")
-    title = item.get("meta", {}).get("seo_title", "Viral Podcast Reel")
-
-    statuses = []
-    ig_id, ig_msg = upload_instagram_reel(video_url, caption, cover_url, first_comment)
-    statuses.append(ig_msg)
-    fb_id, fb_msg = upload_facebook_reel(video_url, caption, first_comment)
-    statuses.append(fb_msg)
-    yt_id, yt_msg = upload_youtube_short(video_url, title, caption, first_comment)
-    statuses.append(yt_msg)
-    return ig_id, " | ".join(statuses)
+def publish_everywhere(item, persist):
+    from delivery import deliver
+    url, caption = item["video_url"], item["caption"]
+    comment = item.get("first_comment", "")
+    title = item.get("meta", {}).get("seo_title", "Podcast Reel")
+    return deliver(item, {
+        "ig": lambda: upload_instagram_reel(url, caption, item.get("cover_url"), comment),
+        "fb": lambda: upload_facebook_reel(url, caption, comment),
+        "yt": lambda: upload_youtube_short(url, title, caption, comment),
+    }, persist)
