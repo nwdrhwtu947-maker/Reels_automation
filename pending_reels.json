@@ -1460,5 +1460,58 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "08328f8a": {
+    "clip_key": "EOikDa1Yuho:13995",
+    "asset_name": "reel_08328f8a.mp4",
+    "cover_asset": "cover_08328f8a.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_08328f8a.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_08328f8a.jpg",
+    "caption": "Peyush Bansal On Building Lenskart & Unreasonable Business Risks\n\nPeyush Bansal reveals why being strictly logical can kill a startup and why extreme unreasonability builds massive empires.\n\nCredit: Raj Shamani\n#peyushbansal #lenskart #startupindia #businessmindset #entrepreneurship #podcast",
+    "tg_caption": "🎬 Style 27 · contrast · 175s source\n🔥 <b>Peyush Bansal On Building Lenskart &amp; Unreasonable Business Risks</b>\n🎙️ Raj Shamani | 🎭 money_business | ⭐ 94/100\n\nPeyush Bansal reveals why being strictly logical can kill a startup and why extreme unreasonability builds massive empires.\n💬 <i>First Comment:</i> Logical decisions safe rakhte hain ya growth rokتے hain? 💭👇",
+    "first_comment": "Logical decisions safe rakhte hain ya growth rokتے hain? 💭👇",
+    "meta": {
+      "creator": "Raj Shamani",
+      "video_id": "EOikDa1Yuho",
+      "title": "Peyush Bansal On Startup, IPO, Business, Money & India | Lenskart | FO604 Raj Shamani",
+      "mood": "money_business",
+      "virality_score": 94,
+      "hook_start": 14179,
+      "hook_end": 14182,
+      "body_start": 13995,
+      "body_end": 14170,
+      "hook_text": "COVID mein 1000 crore ki factory?",
+      "cover_hook": "THE UNREASONABLE FOUNDER",
+      "keywords": [
+        "unreasonability",
+        "factory",
+        "business",
+        "decision",
+        "risk",
+        "growth"
+      ],
+      "look": "contrast",
+      "broll_moments": [
+        {
+          "offset": 5,
+          "duration": 2.5,
+          "anchor": "business",
+          "query": "modern corporate office timelapse"
+        },
+        {
+          "offset": 25,
+          "duration": 3.0,
+          "anchor": "factory",
+          "query": "automated manufacturing facility assembly line"
+        }
+      ],
+      "seo_title": "Peyush Bansal On Building Lenskart & Unreasonable Business Risks",
+      "seo_caption": "Peyush Bansal reveals why being strictly logical can kill a startup and why extreme unreasonability builds massive empires.",
+      "first_comment": "Logical decisions safe rakhte hain ya growth rokتے hain? 💭👇",
+      "hashtags": "#peyushbansal #lenskart #startupindia #businessmindset #entrepreneurship #podcast",
+      "caption_preset": "27"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
