@@ -13,6 +13,7 @@ import cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from agent1_finder import _speech_model
 import studio
+from functools import lru_cache
 
 OUT_W, OUT_H = 1080, 1920
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -160,13 +161,25 @@ def _trim_dead_air(in_vid, out_vid):
     ])
 
 
-def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
+@lru_cache(maxsize=2)
+def _caption_model(name):
+    from faster_whisper import WhisperModel
+    return WhisperModel(name, device="cpu", compute_type="int8")
+
+
+def _extract_word_cards_and_sentence_end(wav_path, target_dur=None, accurate=True):
     """
     Word-level Whisper timestamps -> 1-3 word flow cards with exact per-word start/end times,
     plus a clean sentence-end timestamp so the reel never cuts off mid-sentence.
     """
-    model = _speech_model()
-    segs, _ = model.transcribe(wav_path, task="transcribe", word_timestamps=True)
+    name = os.getenv("GL_CAPTION_MODEL", "small") if accurate else "base"
+    try:
+        model = _caption_model(name)
+    except Exception as exc:
+        print("Caption model fallback:", type(exc).__name__)
+        model = _speech_model()
+    segs, _ = model.transcribe(wav_path, task="transcribe", word_timestamps=True,
+                              beam_size=4, vad_filter=True, condition_on_previous_text=False)
 
     raw_words = []
     for s in segs:
@@ -194,6 +207,19 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
                     best_pause = t_end + 0.25
         sentence_end = best_punct or best_pause
 
+    api_key = os.environ.get("GEMINI_API_KEY", "")
+
+    def suggest(prompt):
+        from google import genai
+        client = genai.Client(api_key=api_key)
+        return client.models.generate_content(model=GEMINI_MODEL, contents=prompt).text
+
+    tokens = romanize([word["w"] for word in raw_words], suggest if api_key else None)
+    for word, token in zip(raw_words, tokens):
+        word["w"] = token
+
+
+    raw_words = [word for word in raw_words if word["w"].strip()]
     # Group into 2-3 word flow cards (breaking cleanly on punctuation or pauses)
     groups, cur = [], []
     for rw in raw_words:
@@ -206,17 +232,6 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None):
         cur.append(rw)
     if cur:
         groups.append(cur)
-
-    api_key = os.environ.get("GEMINI_API_KEY", "")
-
-    def suggest(prompt):
-        from google import genai
-        client = genai.Client(api_key=api_key)
-        return client.models.generate_content(model=GEMINI_MODEL, contents=prompt).text
-
-    tokens = romanize([word["w"] for word in raw_words], suggest if api_key else None)
-    for word, token in zip(raw_words, tokens):
-        word["w"] = token
 
     cards = []
     for group in groups:
@@ -474,7 +489,7 @@ def _build_zero_vibration_camera_track(vid_path, src_w, src_h, fps):
             chosen, switched = speaker.choose(frame, boxes, is_cut)
             is_cut = is_cut or switched
             brightness.append(float(np.mean(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY))))
-            if chosen and len(boxes) == 1:
+            if chosen:
                 faces[f_idx//step] = (chosen[1]/src_h, chosen[3]/src_h)
             samples.append((f_idx, chosen, is_cut))
         f_idx += 1
@@ -701,7 +716,7 @@ def process_clip_pro(
     broll_moments=None,
     watermark="GL",
     template_override=None,
-    keywords=(), look="neutral", alternate_music=False,
+    keywords=(), look="neutral", alternate_music=False, edit_options=None,
 ):
     """
     Vertical edit with speech-timed captions, adaptive grade and optional stock cutaways.
@@ -710,7 +725,12 @@ def process_clip_pro(
     if mood not in ("sad_betrayal","hustle_attitude","money_business","deep_motivation","funny_roast"):
         mood = "deep_motivation"
 
+    options = edit_options or {}
     template = template_override or os.getenv("GL_CAPTION_PRESET")
+    if template in TEMPLATES:
+        template = {"aura_glow_flow":"19","shamani_3d_gold":"34","cyan_kinetic_flow":"7","editorial_glass_card":"20"}[template.lower()]
+    caption_options = {"position":options.get("position",.74),"size":options.get("size",1)}
+    look = options.get("look",look)
     broll_moments = broll_moments or []
 
     out_dir = "output"
@@ -728,8 +748,8 @@ def process_clip_pro(
         raw_h264 = os.path.join(tmpdir, "rendered_hq.mp4")
 
         # Cut with +4s tail buffer so we can snap cleanly to the sentence end
-        target_body_dur = max(15.0, float(body_e) - float(body_s))
-        _cut_segment(body_raw, body_s, float(body_e) + 4.0, body_cut)
+        target_body_dur = max(8.0, float(body_e) - float(body_s))
+        _cut_segment(body_raw, body_s, float(body_e) + (0 if options.get("exact_end") else 4.0), body_cut)
         try:
             _trim_dead_air(body_cut, body_trim)
         except Exception as e:
@@ -761,7 +781,7 @@ def process_clip_pro(
                 wav_path, target_dur=hook_dur + target_body_dur
             )
             full_dur = _get_duration(assembled_vid)
-            if sent_end and 20.0 < sent_end < (full_dur - 0.35):
+            if not options.get("exact_end") and sent_end and 20.0 < sent_end < (full_dur - 0.35):
                 _cut_segment(assembled_vid, 0.0, sent_end, snapped_vid)
                 assembled_vid = snapped_vid
                 cards = [c for c in cards if c["start"] < sent_end]
@@ -771,22 +791,13 @@ def process_clip_pro(
         if not cards:
             raise RuntimeError("No timed words available for captions. Check transcription logs.")
         cues = studio.emphasis(cards, keywords or [])
-        pushes = []
-        for cue in cues:
-            if cue > 1.5 and (not pushes or cue-pushes[-1] >= 6):
-                pushes.append(cue)
         length = _get_duration(assembled_vid)
-        flow_cards = []
-        if template in TEMPLATES:
-            flow_cards = [_build_flow_card_sprites(c, template) for c in cards]
-
+        pushes = studio.edit_cues(cards, cues, length, hook_dur, options.get("rhythm","pro"))
+        print(f"Edit plan: {len(cues)} keyword beats, {len(pushes)} camera cues")
         hook_badge = None
         clean_hook = " ".join(romanize((hook_text or "").split())).strip()[:44]
         if clean_hook:
-            hook_badge = _render_badge_rgba(
-                clean_hook.upper(), "heavy", min(54, int(1300/max(1,len(clean_hook)))),
-                fill=(255, 255, 255, 250), glow=(10, 23, 32, 180)
-            )
+            hook_badge = studio.hook_title(clean_hook.upper(), _load_font)
 
         wm_badge = None
         if watermark:
@@ -795,12 +806,12 @@ def process_clip_pro(
                 fill=(255, 255, 255, 175), glow=(0, 0, 0, 150), box_w=700, box_h=95
             )
 
-        grad_rgba = _make_bottom_gradient()
-        bgm_path = studio.music_for(mood, alternate_music)
+        grad_rgba = _make_bottom_gradient(max_alpha=147)
+        bgm_path = studio.music_for(mood, alternate_music) if options.get("music",True) else None
 
         broll_clips = []
         broll_state = {}
-        for idx, (q, off, dur) in enumerate(studio.cutaways(broll_moments, cards, hook_dur, length)):
+        for idx, (q, off, dur) in enumerate(studio.cutaways(broll_moments if options.get("broll",True) else [], cards, hook_dur, length)):
             try:
                 b_out = os.path.join(tmpdir, f"broll_{idx}.mp4")
                 b_path = _safe_fetch_broll(q, b_out, duration=dur)
@@ -854,9 +865,8 @@ def process_clip_pro(
         motion = None
         motion_idx = 0
         try:
-            if template not in TEMPLATES:
-                from gl_motion import Motion
-                motion = Motion(template)
+            from gl_motion import Motion
+            motion = Motion(template, caption_options)
             rendered_caption = False
             while True:
                 ret, frame = cap.read()
@@ -888,7 +898,7 @@ def process_clip_pro(
                             state[1] += 1
                             state[2] = image
                         if state[2] is not None:
-                            out_frame = _crop_to_vertical(state[2])
+                            out_frame = studio.broll_motion(_crop_to_vertical(state[2]), t-bs_t, be_t-bs_t)
                         break
 
                 out_frame = cv2.LUT(out_frame, lut)
@@ -914,39 +924,13 @@ def process_clip_pro(
                         if overlay is not None:
                             _alpha_blit(out_frame, *overlay)
                             rendered_caption = True
-                if motion is None:
-                    # Samsaam-style Word-by-Word Flow + 3D Aura Glow captions
-                    while card_idx < len(flow_cards) and t > flow_cards[card_idx]["end"] + 0.05:
-                        card_idx += 1
-                    if card_idx < len(flow_cards):
-                        fc_item = flow_cards[card_idx]
-                        cs, ce = fc_item["start"], fc_item["end"]
-                        if (cs - 0.04) <= t <= (ce + 0.05):
-                            card_out = min(1.0, (ce + 0.05 - t) / 0.10) if t > (ce - 0.05) else 1.0
-                            if fc_item["bg_pill"] is not None:
-                                pill_rgba, px, py = fc_item["bg_pill"]
-                                pill_in = _ease_out_cubic((t - cs) / 0.14)
-                                _alpha_blit(out_frame, pill_rgba, px, py, opacity=max(0.0, min(pill_in, card_out)))
-
-                            for w_sp in fc_item["words"]:
-                                ws, we = w_sp["s"], w_sp["e"]
-                                if t < ws - 0.03:
-                                    continue
-                                # Smooth upward flow reveal (no harsh pop)
-                                flow_p = _ease_out_cubic((t - ws) / 0.18)
-                                dy = int(round((1.0 - flow_p) * 32))
-                                is_active = (ws <= t <= we + 0.06)
-                                sprite = w_sp["act"] if is_active else w_sp["norm"]
-                                op = max(0.0, min(flow_p, card_out))
-                                _alpha_blit(out_frame, sprite, w_sp["x"], w_sp["y"] + dy, opacity=op)
-
                 if wm_badge is not None:
                     _alpha_blit(out_frame, wm_badge, (OUT_W - wm_badge.shape[1]) // 2, 1745, opacity=0.85)
 
                 ffmpeg_pipe.stdin.write(out_frame.tobytes())
                 frame_idx += 1
             if motion is not None and not rendered_caption:
-                raise RuntimeError("No V2 caption frames rendered")
+                raise RuntimeError("No V3 caption frames rendered")
         finally:
             if motion is not None:
                 motion.close()
@@ -971,10 +955,10 @@ def process_clip_pro(
         inputs = ["ffmpeg", "-y", "-i", raw_h264, "-i", assembled_vid]
         output = ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
                   "-movflags", "+faststart", "-shortest", video_path]
-        filters = ["[1:a]highpass=f=65,acompressor=threshold=0.16:ratio=2:attack=20:release=220:makeup=1.3[voice]"]
+        filters = ["[1:a]highpass=f=65,acompressor=threshold=0.16:ratio=2.3:attack=18:release=200:makeup=1.35[voice]"]
         labels = ["[voice]"]
         try:
-            events = [s for s, _, _ in broll_clips] + pushes[:3]
+            events = [s for s, _, _ in broll_clips] + pushes[:4]
             if hook_dur:
                 events.append(hook_dur)
             fx = studio.transition_audio(os.path.join(tmpdir, "transitions.wav"), length, events)
@@ -997,3 +981,4 @@ def process_clip_pro(
     size_mb = os.path.getsize(video_path) / (1024 * 1024) if os.path.exists(video_path) else 0
     print(f"Final Studio HD Reel ready: {video_path} ({size_mb:.2f} MB)")
     return video_path, cover_path
+

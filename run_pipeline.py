@@ -116,6 +116,14 @@ def send_telegram_approval(video_path, tg_caption, reel_id, vid_url=None, cover_
             [{"text": name, "callback_data": f"{action}:{key}"}
              for name, action in (("Podcast", "podcast"), ("Marker", "marker"), ("Aura Glow", "glow"))],
             [
+                {"text": "✍️ Edit with chat", "callback_data": f"chat:{key}"},
+                {"text": "🔤 Fix captions", "callback_data": f"fix:{key}"},
+            ],
+            [
+                {"text": "📝 Add script", "callback_data": f"script:{key}"},
+                {"text": "🔗 Add podcast link", "callback_data": f"source:{key}"},
+            ],
+            [
                 {"text": "🔄 Re-Edit Style", "callback_data": f"reedit:{key}"},
                 {"text": "❌ Reject", "callback_data": f"reject:{key}"},
             ],
@@ -182,14 +190,11 @@ def send_telegram_approval(video_path, tg_caption, reel_id, vid_url=None, cover_
             os.remove(send_path)
 
 
-def main():
-    candidates = find_podcast_candidates(max_candidates=3)
-    res = select_and_edit_reel(candidates)
-
-    pending = load_pending()
+def make_pending_reel(res, pending, reel_id=None):
+    """Save a newly rendered preview in the queue. Approval is still required."""
     if any(old.get("clip_key") == res["clip_key"] for old in pending.values()):
         raise RuntimeError("Clip already exists in the queue")
-    reel_id = uuid.uuid4().hex[:8]
+    reel_id = reel_id or uuid.uuid4().hex[:8]
     vid_asset, cov_asset, vid_url, cov_url = upload_release_assets(res["video_path"], res["cover_path"], reel_id)
     send_telegram_approval(vid_asset, res["tg_caption"], reel_id, vid_url=vid_url, cover_path=cov_asset)
 
@@ -206,14 +211,23 @@ def main():
         "status": "pending",
         "reedit_count": 0,
     }
-    save_pending(pending)
-    save_posted(res["clip_key"])
 
     for f in (vid_asset, cov_asset):
         if f and os.path.exists(f):
             os.remove(f)
     print(f"Sent for approval: {reel_id}")
+    return reel_id
+
+
+def main():
+    candidates = find_podcast_candidates(max_candidates=3)
+    res = select_and_edit_reel(candidates)
+    pending = load_pending()
+    make_pending_reel(res, pending)
+    save_pending(pending)
+    save_posted(res["clip_key"])
 
 
 if __name__ == "__main__":
     main()
+

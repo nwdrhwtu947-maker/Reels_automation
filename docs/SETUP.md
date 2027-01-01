@@ -11,9 +11,13 @@ Imagine an interview guest says *“Jaipur ka future sirf Jaipur tak limited nah
 | **Upload IG + FB + YT** | The approval worker reserves the next available publishing slot and sends you the scheduled time. |
 | **Re-Edit Style** | Cycle to the next style. Re-edits can use an alternate local track if available. Review the new preview before approving. |
 | **Podcast · Marker · Aura Glow** | Request preset 11, 8 or 19 directly. Use the newest preview for approval. |
+| **Edit with chat** | Select a pending reel, then type an instruction. Examples: `caption niche`, `preset 19`, `professional editing`, `no music`. |
+| **Fix captions** | Render the current preset with the updated font registration and final speech model. |
+| **Add podcast link** | Send an authorized YouTube video URL in the configured chat. |
+| **Add script** | Submit 8–650 words actually spoken in the selected podcast. A matching excerpt is rendered. Unmatched scripts are rejected; no narration is fabricated. |
 | **Reject** | The worker marks the draft as rejected and requests deletion of its release assets. |
 
-The worker checks Telegram on a 15-minute schedule. A button tap can take a few minutes to register.
+The worker checks both chat messages and button presses on a 15-minute schedule. The latest selected pending reel receives chat edits; reply to the latest preview or tap its edit button to select it. Use /cancel to clear the selection. The final caption model defaults to multilingual Whisper small; if loading fails, the existing base model is used. Set GL_CAPTION_MODEL only if you want to override it. The first model download can take time. A button tap can take a few minutes to register.
 
 ## How the edit comes together
 
@@ -53,7 +57,7 @@ GitHub Actions supplies the workflow token and repository name. The workflow ins
 ### 3. Run a preview before connecting social accounts
 
 1. Enable GitHub Actions in your fork. Open **Actions → Daily 5 Reels Automation → Run workflow** and select `main`.
-2. Open the **Run Pipeline** step. Look for `GL captions V2` followed by the preset number and name, then `Sent for approval` with the reel ID.
+2. Open the **Run Pipeline** step. Look for `GL captions V3` followed by the preset number and name, then `Sent for approval` with the reel ID.
 3. Watch the Telegram preview. Check the opening sentence, speaker crop, caption spelling, music level and final cut.
 4. Try **Re-Edit Style** or **Reject** on the test draft. To process the decision immediately, manually run **Telegram Approval, 5-Slot Queue & Auto Upload**. This also processes any other due uploads in the queue.
 
@@ -84,7 +88,7 @@ For a consistent client series, pick one style and run a fresh draft. Existing M
 
 ### Test all 52 presets locally
 
-With Git, Python 3.11, Node.js and npm installed, run these commands in a macOS or Linux terminal. This test uses sample words and does not publish a video.
+With Git, Python 3.11, Node.js, npm, fontconfig and fonts such as DejaVu/Liberation installed, run these commands in a macOS or Linux terminal. This test uses sample words and does not publish a video.
 
 ```bash
 git clone https://github.com/nwdrhwtu947-maker/Reels_automation.git
@@ -156,7 +160,7 @@ Run `python -m unittest test_finder` with Python 3.11 to test the finder locally
 | What you see | What to check first |
 | --- | --- |
 | One manual run produced one video | This is expected. The daily schedule starts five separate runs. |
-| The captions still look the same | Confirm the run used your latest commit. Check the preset number beside `GL captions V2` and compare the new reel ID with the preview you opened. |
+| The captions still look the same | Confirm the run used your latest commit. Check the preset number beside `GL captions V3` and compare the new reel ID with the preview you opened. |
 | The video has no captions | Search the render log for `Caption/sentence-snap fallback`. Check the speech and Gemini steps before changing the design. |
 | No Telegram preview arrived | Check whether the run reached `Sent for approval`. If it stopped earlier, inspect the first error in **Run Pipeline**. Verify the bot and chat ID if the send step failed. |
 | A button seems unresponsive | Check the latest approval workflow run and confirm the reel ID is still pending. |
