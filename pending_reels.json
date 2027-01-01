@@ -1308,5 +1308,51 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "b363d4aa": {
+    "clip_key": "UKyY-NCB7f0:1450",
+    "asset_name": "reel_b363d4aa.mp4",
+    "cover_asset": "cover_b363d4aa.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_b363d4aa.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_b363d4aa.jpg",
+    "caption": "Abhijit Iyer Mitra Roasts Europe's Energy Crisis\n\nWhen an expert nuclear researcher drops absolute truth bombs on global energy policies and European hypocrisy.\n\nCredit: Dostcast\n#podcast #abhijitiymitra #geopolitics #dostcast #roast",
+    "tg_caption": "🎬 Style 23 · contrast · 63s source\n🔥 <b>Abhijit Iyer Mitra Roasts Europe&#x27;s Energy Crisis</b>\n🎙️ Dostcast | 🎭 funny_roast | ⭐ 92/100\n\nWhen an expert nuclear researcher drops absolute truth bombs on global energy policies and European hypocrisy.\n💬 <i>First Comment:</i> Ye wala truth bomb expected nahi tha! 💀🔥",
+    "first_comment": "Ye wala truth bomb expected nahi tha! 💀🔥",
+    "meta": {
+      "creator": "Dostcast",
+      "video_id": "UKyY-NCB7f0",
+      "title": "Food, Fuel, Fertiliser, Finance: India's 2027 Crisis — Abhijit Iyer Mitra | Dostcast",
+      "mood": "funny_roast",
+      "virality_score": 92,
+      "hook_start": 1450,
+      "hook_end": 1453,
+      "body_start": 1450,
+      "body_end": 1513,
+      "hook_text": "The whole of Europe are a bunch of fagots!",
+      "cover_hook": "EUROPE EXPOSED BY EXPERT",
+      "keywords": [
+        "Europe",
+        "nuclear",
+        "fagots",
+        "fracking",
+        "BS"
+      ],
+      "look": "contrast",
+      "broll_moments": [
+        {
+          "offset": 2,
+          "duration": 2.5,
+          "anchor": "Europe",
+          "query": "european union flag blowing in wind"
+        }
+      ],
+      "seo_title": "Abhijit Iyer Mitra Roasts Europe's Energy Crisis",
+      "seo_caption": "When an expert nuclear researcher drops absolute truth bombs on global energy policies and European hypocrisy.",
+      "first_comment": "Ye wala truth bomb expected nahi tha! 💀🔥",
+      "hashtags": "#podcast #abhijitiymitra #geopolitics #dostcast #roast",
+      "caption_preset": "23"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
