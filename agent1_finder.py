@@ -235,7 +235,7 @@ def _speech_transcript(video_id, has_cookies):
             "-f", "bestaudio/best", "--retries", "1", "--extractor-retries", "1",
             "-o", output, f"https://www.youtube.com/watch?v={video_id}",
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         files = [f for f in glob.glob(os.path.join(folder, "sample.*"))
                  if not f.endswith((".part", ".ytdl", ".temp"))]
         if proc.returncode or not files:
@@ -410,21 +410,20 @@ def download_section(video_id, start_sec, end_sec, out_path):
     cmd = _yt_cmd(has_cookies) + [
         "--download-sections", f"*{buf_start}-{buf_end}",
         "--force-keyframes-at-cuts",
-        "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b",
+        "-f", "bv*[height<=1440][ext=mp4]+ba[ext=m4a]/bv*[height<=1440]+ba/b",
         "--merge-output-format", "mp4",
         "-o", out_path, "--force-overwrites", url
     ]
     if os.path.exists(out_path):
         os.remove(out_path)
-    for attempt in range(2):
+    for attempt in range(3):
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
             if not r.returncode and os.path.isfile(out_path) and os.path.getsize(out_path):
                 break
             reason = _reason(r.stderr)
         except subprocess.TimeoutExpired:
             reason = "timeout"
-        if attempt or reason not in ("timeout", "download failed"):
+        if attempt == 2 or reason not in ("timeout", "download failed"):
             raise RuntimeError(f"Section download failed: {reason}")
     return buf_start
-
