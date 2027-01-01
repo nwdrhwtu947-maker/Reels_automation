@@ -13,6 +13,8 @@ from chat_edit import youtube_id, parse_edit, script_range
 from copy import deepcopy
 from html import escape
 import re
+import time
+from pathlib import Path
 
 STATE_FILE = "tg_state.json"
 STATS_FILE = "performance_stats.json"
@@ -30,8 +32,15 @@ def _tg(method, payload=None):
             raise RuntimeError("Telegram unavailable. Check bot access.") from None
         print("Telegram notification failed", method)
         return {}
-    if not answer.get("ok") and method=="getUpdates":
-        raise RuntimeError("Telegram polling failed. Check bot configuration.")
+    if not answer.get("ok"):
+        code = answer.get("error_code", "unknown")
+        if method == "getUpdates":
+            if code == 409:
+                raise RuntimeError("Telegram getUpdates conflict (409): an existing webhook or another poller is using this bot.")
+            raise RuntimeError(f"Telegram polling failed (code {code}). Check bot token and configuration.")
+        # Old callback queries can expire while a GitHub runner is queued.
+        # The action itself still runs and receives a persistent chat response.
+        print(f"Telegram {method} rejected (code {code})", flush=True)
     return answer
 
 
@@ -169,13 +178,18 @@ def _handle_message(message, update_id, chat_id, pending, state, cleanup):
     text=(message.get("text") or "").strip()
     if not text:
         return
-    if text in ("/start","/help","/cancel"):
-        state.pop("mode",None)
-        state.pop("rid",None)
-        _chat_reply(chat_id,HELP)
+    if text.split()[0].split("@")[0] == "/status":
+        waiting = [k for k,v in pending.items() if v.get("status") == "pending"]
+        queued = sum(v.get("status") == "queued" for v in pending.values())
+        _chat_reply(chat_id, f"Bot is online. {len(waiting)} previews waiting, {queued} scheduled. Send a podcast link or reply to a preview.")
         return
-    source_text=text.removeprefix("/podcast ").strip()
-    vid=youtube_id(source_text)
+    if text.split()[0].split("@")[0] in ("/start", "/help", "/cancel"):
+        state.pop("mode", None)
+        state.pop("rid", None)
+        _chat_reply(chat_id, HELP)
+        return
+    links = re.findall(r"https?://[^\s<>]+", text)
+    vid = next((v for link in links if (v := youtube_id(link.rstrip(".,!)]")))), None)
     if vid:
         rid="m"+str(update_id)
         if rid in pending:
@@ -192,6 +206,7 @@ def _handle_message(message, update_id, chat_id, pending, state, cleanup):
         except TranscriptUnavailable as exc:
             _chat_reply(chat_id,"Could not access podcast speech: "+str(exc))
         except Exception as exc:
+            print("Telegram podcast edit failed:", type(exc).__name__, flush=True)
             _chat_reply(chat_id,"Podcast edit failed: "+type(exc).__name__+". Check the Actions log.")
         return
     if text.startswith("/podcast") or state.get("mode")=="source":
@@ -203,12 +218,18 @@ def _handle_message(message, update_id, chat_id, pending, state, cleanup):
         return
     rid=rid or state.get("rid")
     waiting=[k for k,v in pending.items() if v.get("status")=="pending"]
-    if rid not in waiting:
-        rid=waiting[0] if len(waiting)==1 else None
+    if rid and rid not in waiting:
+        _chat_reply(chat_id, "That reel is no longer pending. Choose Edit with chat on a pending preview.")
+        state.pop("rid", None)
+        state.pop("mode", None)
+        return
+    if not rid:
+        rid=waiting[-1] if waiting else None
     if not rid:
         _chat_reply(chat_id,"Choose Edit with chat or Add script on the specific pending reel. "+HELP)
         return
     item=pending[rid]
+    print(f"Telegram edit requested for {rid}", flush=True)
     meta=deepcopy(item["meta"])
     preset=str(item.get("caption_preset") or meta.get("caption_preset") or "11")
     try:
@@ -250,7 +271,103 @@ def _handle_message(message, update_id, chat_id, pending, state, cleanup):
     except TranscriptUnavailable as exc:
         _chat_reply(chat_id,"Could not access podcast speech: "+str(exc))
     except Exception as exc:
+        print("Telegram re-edit failed:", type(exc).__name__, flush=True)
         _chat_reply(chat_id,"Re-edit failed: "+type(exc).__name__+". Your previous preview is unchanged.")
+
+
+def _handle_update(upd, chat_id, pending, state, cleanup):
+    if upd.get("message"):
+        if not _authorized(chat_id, upd["message"].get("chat", {})):
+            print("Telegram ignored message from a non-configured chat", flush=True)
+            return
+        _handle_message(upd["message"],upd["update_id"],chat_id,pending,state,cleanup)
+        return
+    cb = upd.get("callback_query")
+    if not cb or ":" not in cb.get("data", ""):
+        return
+
+    chat = cb.get("message",{}).get("chat",{})
+    if not _authorized(chat_id, chat):
+        print("Telegram ignored callback from a non-configured chat", flush=True)
+        return
+    action, rid, *version = cb["data"].split(":")
+    print(f"Telegram callback: {action if action in ('approve','reject','chat','script','source','reedit','podcast','marker','glow','fix') else 'unknown'}", flush=True)
+    item = pending.get(rid)
+    if (not item or item.get("status") != "pending"
+            or (version and version != [str(item.get("reedit_count",0))])
+            or (not version and item.get("versioned_preview"))):
+        _tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Already processed."})
+        _chat_reply(chat_id, "This preview was already processed or replaced. Use the newest pending preview.")
+        return
+
+    if action == "approve":
+        slot_iso = _next_prime_slot(pending)
+        slot_human = datetime.fromisoformat(slot_iso).strftime("%d %b, %I:%M %p IST")
+        item["status"] = "queued"
+        item["scheduled_ist"] = slot_iso
+        _tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": f"Queued for {slot_human}"})
+        _tg("sendMessage", {"chat_id": chat_id, "text": f"⏳ Reel `{rid}` approved!\nAuto-upload slot: *{slot_human}*", "parse_mode": "Markdown"})
+
+    elif action in ("chat","script","source"):
+        mode={"chat":"edit","script":"script","source":"source"}[action]
+        state.update(mode=mode,rid=rid)
+        _tg("answerCallbackQuery",{"callback_query_id":cb["id"],"text":"Send your instruction in chat."})
+        prompt={"edit":HELP,"script":"Send the actual spoken script (8–650 words) from this podcast. I will match the source timestamps.","source":"Send a YouTube podcast link you have permission to edit."}[mode]
+        _chat_reply(chat_id,prompt)
+
+    elif action in ("reedit", "podcast", "marker", "glow", "fix"):
+        _tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Preparing a new edit..."})
+        _chat_reply(chat_id, f"Re-edit received for {rid}. Preparing your new preview…")
+        try:
+            previous = str(item.get("caption_preset") or item["meta"].get("caption_preset") or "11")
+            next_tpl = str(int(previous) % 52 + 1) if previous.isdigit() else "1"
+            next_tpl = {"podcast":"11", "marker":"8", "glow":"19","fix":previous}.get(action, next_tpl)
+            _revise(pending,rid,item,next_tpl,cleanup)
+            state.update(rid=rid,mode="edit")
+        except Exception as e:
+            print("Telegram button re-edit failed:", type(e).__name__, flush=True)
+            _tg("sendMessage", {"chat_id": chat_id, "text": f"⚠️ Re-edit failed (`{rid}`): {type(e).__name__}"})
+
+    elif action == "reject":
+        item["status"] = "rejected"
+        cleanup.extend([item.get("asset_name"),item.get("cover_asset")])
+        _tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Rejected & cleaned."})
+        _tg("sendMessage", {"chat_id": chat_id, "text": f"🗑️ Reel `{rid}` rejected."})
+
+
+
+def _save_update(pending, state, offset, cleanup):
+    state["offset"] = offset
+    path = Path(STATE_FILE)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+    checkpoint(pending)
+    for asset in cleanup:
+        _delete_asset(asset)
+    cleanup.clear()
+
+
+def _poll_updates(pending, state, offset, chat_id):
+    """Consume each update durably; repeat briefly after a new preview."""
+    budget = max(0, min(180, int(os.getenv("GL_TELEGRAM_POLL_SECONDS", "0"))))
+    deadline = time.monotonic() + budget
+    cleanup = []
+    while True:
+        updates = _tg("getUpdates", {"offset": offset, "timeout": 5,
+                        "limit": 100, "allowed_updates": ["message", "callback_query"]}).get("result", [])
+        print(f"Telegram received {len(updates)} updates "
+              f"({sum(bool(u.get('message')) for u in updates)} messages, "
+              f"{sum(bool(u.get('callback_query')) for u in updates)} callbacks)", flush=True)
+        before = offset
+        for upd in sorted(updates, key=lambda u: u["update_id"]):
+            if upd["update_id"] < offset:
+                continue
+            _handle_update(upd, chat_id, pending, state, cleanup)
+            offset = upd["update_id"] + 1
+            _save_update(pending, state, offset, cleanup)
+        if (len(updates) < 100 or offset == before) and (not budget or time.monotonic() >= deadline):
+            return offset
 
 
 def main():
@@ -266,71 +383,11 @@ def main():
             pass
 
     chat_id = os.environ["TELEGRAM_CHAT_ID"].strip()
-    cleanup = []
-
-    # 1. Process Telegram button clicks
-    updates = _tg("getUpdates", {"offset": offset, "timeout": 5, "allowed_updates": ["message","callback_query"]}).get("result", [])
-    for upd in updates:
-        offset = max(offset, upd["update_id"] + 1)
-        if upd.get("message"):
-            _handle_message(upd["message"],upd["update_id"],chat_id,pending,state,cleanup)
-            continue
-        cb = upd.get("callback_query")
-        if not cb or ":" not in cb.get("data", ""):
-            continue
-
-        chat = cb.get("message",{}).get("chat",{})
-        if chat_id not in (str(chat.get("id")), "@"+str(chat.get("username",""))):
-            continue
-        action, rid, *version = cb["data"].split(":")
-        item = pending.get(rid)
-        if (not item or item.get("status") != "pending"
-                or (version and version != [str(item.get("reedit_count",0))])
-                or (not version and item.get("versioned_preview"))):
-            _tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Already processed."})
-            continue
-
-        if action == "approve":
-            slot_iso = _next_prime_slot(pending)
-            slot_human = datetime.fromisoformat(slot_iso).strftime("%d %b, %I:%M %p IST")
-            item["status"] = "queued"
-            item["scheduled_ist"] = slot_iso
-            _tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": f"Queued for {slot_human}"})
-            _tg("sendMessage", {"chat_id": chat_id, "text": f"⏳ Reel `{rid}` approved!\nAuto-upload slot: *{slot_human}*", "parse_mode": "Markdown"})
-
-        elif action in ("chat","script","source"):
-            mode={"chat":"edit","script":"script","source":"source"}[action]
-            state.update(mode=mode,rid=rid)
-            _tg("answerCallbackQuery",{"callback_query_id":cb["id"],"text":"Send your instruction in chat."})
-            prompt={"edit":HELP,"script":"Send the actual spoken script (8–650 words) from this podcast. I will match the source timestamps.","source":"Send a YouTube podcast link you have permission to edit."}[mode]
-            _chat_reply(chat_id,prompt)
-
-        elif action in ("reedit", "podcast", "marker", "glow", "fix"):
-
-
-            _tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Preparing a new edit..."})
-            try:
-                previous = str(item.get("caption_preset") or item["meta"].get("caption_preset") or "11")
-                next_tpl = str(int(previous) % 52 + 1) if previous.isdigit() else "1"
-                next_tpl = {"podcast":"11", "marker":"8", "glow":"19","fix":previous}.get(action, next_tpl)
-                _revise(pending,rid,item,next_tpl,cleanup)
-                state.update(rid=rid,mode="edit")
-            except Exception as e:
-                _tg("sendMessage", {"chat_id": chat_id, "text": f"⚠️ Re-edit failed (`{rid}`): {type(e).__name__}"})
-
-        elif action == "reject":
-            item["status"] = "rejected"
-            cleanup.extend([item.get("asset_name"),item.get("cover_asset")])
-            _tg("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Rejected & cleaned."})
-            _tg("sendMessage", {"chat_id": chat_id, "text": f"🗑️ Reel `{rid}` rejected."})
-
-    with open(STATE_FILE, "w", encoding="utf-8") as f:
-        state["offset"]=offset
-        json.dump(state, f)
-
-    checkpoint(pending)
-    for asset in cleanup:
-        _delete_asset(asset)
+    print(f"Telegram worker started: {sum(v.get('status') == 'pending' for v in pending.values())} pending previews; offset {offset}", flush=True)
+    _poll_updates(pending, state, offset, chat_id)
+    if os.getenv("GL_TELEGRAM_CHAT_ONLY", "false").lower() == "true":
+        print("Chat-only run: scheduled publishing skipped.", flush=True)
+        return
 
     # 2. Publish due queued reels (5-Slot IST Prime-Time)
     now = datetime.now(IST)
@@ -366,4 +423,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 

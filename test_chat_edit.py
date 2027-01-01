@@ -1,4 +1,7 @@
 import unittest
+import tempfile
+import json
+from pathlib import Path
 from unittest.mock import patch,Mock
 from chat_edit import youtube_id,parse_edit,script_range
 import approval_worker as worker
@@ -62,3 +65,59 @@ class ChatEditTests(unittest.TestCase):
         self.assertEqual(studio.edit_cues(cards,[2,5],20,mode="clean"),[])
         frame=np.zeros((192,108,3),dtype=np.uint8)
         self.assertEqual(studio.broll_motion(frame,1,2).shape,frame.shape)
+
+
+    def test_text_with_link_and_latest_pending(self):
+        pending={"old":{"status":"pending","meta":{}},
+                 "new":{"status":"pending","meta":{"caption_preset":"19"}}}
+        with patch.object(worker,"_revise") as render, patch.object(worker,"_chat_reply"):
+            worker._handle_message({"chat":{"id":1},"text":"caption niche"},1,"1",
+                                   pending,{},[])
+            self.assertEqual(render.call_args.args[1],"new")
+        with patch.object(worker,"candidate_for_video",return_value={}) as get, \
+             patch.object(worker,"select_and_edit_reel",return_value={}), \
+             patch.object(worker,"make_pending_reel"),patch.object(worker,"_chat_reply"):
+            worker._handle_message({"chat":{"id":1},"text":"Edit this https://youtu.be/abcdefghijk please"},2,"1",pending,{},[])
+            get.assert_called_once_with("abcdefghijk")
+
+    def test_all_callback_routes(self):
+        for action in ("chat","script","source","reedit","podcast","marker","glow","fix","approve","reject"):
+            with self.subTest(action=action):
+                pending={"x":{"status":"pending","meta":{"caption_preset":"19"},"reedit_count":0}}
+                state={}
+                cb={"id":"cb","data":action+":x:0","message":{"chat":{"id":1}}}
+                with patch.object(worker,"_tg",return_value={"ok":False}), \
+                     patch.object(worker,"_chat_reply") as reply,patch.object(worker,"_revise") as render:
+                    worker._handle_update({"callback_query":cb},"1",pending,state,[])
+                    if action in ("reedit","podcast","marker","glow","fix"):
+                        render.assert_called_once()
+                        reply.assert_called()
+                    elif action in ("chat","script","source"):
+                        self.assertEqual(state["rid"],"x")
+                        reply.assert_called()
+                    elif action=="approve":
+                        self.assertEqual(pending["x"]["status"],"queued")
+                    else:
+                        self.assertEqual(pending["x"]["status"],"rejected")
+
+    def test_poll_persists_offset_and_skips_duplicates(self):
+        updates=[{"update_id":5,"message":{"chat":{"id":1},"text":"/status"}},
+                 {"update_id":4,"message":{"chat":{"id":1},"text":"/status"}},
+                 {"update_id":5,"message":{"chat":{"id":1},"text":"/status"}}]
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(worker,"STATE_FILE",str(Path(tmp)/"state.json")), \
+             patch.object(worker,"checkpoint") as checkpoint, \
+             patch.dict(worker.os.environ,{"GL_TELEGRAM_POLL_SECONDS":"0"}), \
+             patch.object(worker,"_tg",return_value={"result":updates}), \
+             patch.object(worker,"_chat_reply") as reply:
+            self.assertEqual(worker._poll_updates({}, {}, 5, "1"), 6)
+            self.assertEqual(json.loads(Path(worker.STATE_FILE).read_text())["offset"],6)
+            reply.assert_called_once()
+            checkpoint.assert_called_once()
+
+    def test_telegram_poll_conflict_is_diagnostic(self):
+        with patch.dict(worker.os.environ,{"TELEGRAM_BOT_TOKEN":"test"}), \
+             patch.object(worker.requests,"post") as post:
+            post.return_value.json.return_value={"ok":False,"error_code":409}
+            with self.assertRaisesRegex(RuntimeError,"409"):
+                worker._tg("getUpdates")

@@ -13,6 +13,8 @@ import cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from agent1_finder import _speech_model
 import studio
+import graphics_guard
+from speech_audio import pcm16k
 from functools import lru_cache
 
 OUT_W, OUT_H = 1080, 1920
@@ -173,20 +175,28 @@ def _extract_word_cards_and_sentence_end(wav_path, target_dur=None, accurate=Tru
     plus a clean sentence-end timestamp so the reel never cuts off mid-sentence.
     """
     name = os.getenv("GL_CAPTION_MODEL", "small") if accurate else "base"
-    try:
-        model = _caption_model(name)
-    except Exception as exc:
-        print("Caption model fallback:", type(exc).__name__)
-        model = _speech_model()
-    segs, _ = model.transcribe(wav_path, task="transcribe", word_timestamps=True,
-                              beam_size=4, vad_filter=True, condition_on_previous_text=False)
-
+    audio = pcm16k(wav_path)
     raw_words = []
-    for s in segs:
-        for w in (s.words or []):
-            tok = w.word.strip()
-            if tok:
-                raw_words.append({"w": tok, "s": round(w.start, 2), "e": round(w.end, 2)})
+    for attempt in dict.fromkeys((name, "base")):
+        try:
+            model = _caption_model(attempt)
+            segs, _ = model.transcribe(audio, task="transcribe", word_timestamps=True,
+                                      beam_size=4 if attempt == name else 1,
+                                      vad_filter=True, condition_on_previous_text=False)
+            raw_words = []
+            for seg in segs:
+                for word in (seg.words or []):
+                    tok = word.word.strip()
+                    if tok:
+                        raw_words.append({"w": tok, "s": round(word.start, 2), "e": round(word.end, 2)})
+            if raw_words:
+                break
+            print(f"Caption model {attempt}: no timed speech, trying fallback", flush=True)
+        except Exception as exc:
+            print(f"Caption model {attempt} failed: {type(exc).__name__}", flush=True)
+            raw_words = []
+            if attempt == "base":
+                raise RuntimeError("Caption inference failed even after FFmpeg decoding") from exc
 
     if not raw_words:
         return [], None
@@ -467,6 +477,7 @@ def _build_zero_vibration_camera_track(vid_path, src_w, src_h, fps):
     prev_hist = None
     speaker = studio.Speaker()
     faces, brightness = {}, []
+    graphic_samples = []
 
     f_idx = 0
     while True:
@@ -486,6 +497,10 @@ def _build_zero_vibration_camera_track(vid_path, src_w, src_h, fps):
             prev_hist = hist
 
             boxes = _detect_face_boxes(frame, src_w, src_h)
+            try:
+                graphic_samples.append(graphics_guard.has_graphics(frame, boxes))
+            except (cv2.error, ValueError):
+                graphic_samples.append(True)
             chosen, switched = speaker.choose(frame, boxes, is_cut)
             is_cut = is_cut or switched
             brightness.append(float(np.mean(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY))))
@@ -547,7 +562,9 @@ def _build_zero_vibration_camera_track(vid_path, src_w, src_h, fps):
                 interp_x = np.convolve(padded, kernel, mode="valid")[:len(interp_x)]
             track[start_f:end_f] = np.clip(interp_x, min_cx, max_cx)
 
-    return track, faces, step, brightness
+    graphic_frames = graphics_guard.stable_modes(graphic_samples, f_idx, step)
+    print(f"Graphic-aware framing: {int(graphic_frames.sum())}/{f_idx} source frames preserved in full", flush=True)
+    return track, faces, step, brightness, graphic_frames
 
 
 def _make_bottom_gradient(w=OUT_W, h=740, max_alpha=205):
@@ -786,7 +803,9 @@ def process_clip_pro(
                 assembled_vid = snapped_vid
                 cards = [c for c in cards if c["start"] < sent_end]
         except Exception as e:
-            print("Caption/sentence-snap fallback:", e)
+            print("Caption/sentence-snap failed:", type(e).__name__, flush=True)
+            if not cards:
+                raise RuntimeError("Timed caption transcription failed; see decoder/model diagnostics.") from e
 
         if not cards:
             raise RuntimeError("No timed words available for captions. Check transcription logs.")
@@ -838,7 +857,7 @@ def process_clip_pro(
 
         # Pass 1: Zero-vibration scene-locked face tracking
         tracking = _build_zero_vibration_camera_track(assembled_vid, src_w, src_h, fps)
-        cam_track, faces, step, samples = tracking or (None, {}, 1, [])
+        cam_track, faces, step, samples, graphic_frames = tracking or (None, {}, 1, [], None)
         lut = studio.grade_lut(samples, look)
         cover_score = -1
 
@@ -875,7 +894,8 @@ def process_clip_pro(
 
                 t = frame_idx / fps
                 cam_cx = float(cam_track[min(frame_idx, len(cam_track) - 1)]) if cam_track is not None else (src_w / 2.0)
-                out_frame = _crop_to_vertical(frame, cam_cx)
+                original_graphic = graphic_frames is None or bool(graphic_frames[min(frame_idx,len(graphic_frames)-1)])
+                out_frame = graphics_guard.fit_original(frame, OUT_W, OUT_H) if original_graphic else _crop_to_vertical(frame, cam_cx)
 
                 face = faces.get(frame_idx//step)
                 if cover_frame is None or (hook_dur <= t <= hook_dur+10 and frame_idx % step == 0):
@@ -884,10 +904,11 @@ def process_clip_pro(
                     if cover_frame is None or score > cover_score:
                         cover_score = score
                         cover_frame = cv2.LUT(out_frame, lut)
-                out_frame = studio.push_in(out_frame, t, pushes, face)
+                if not original_graphic:
+                    out_frame = studio.push_in(out_frame, t, pushes, face)
 
                 for bs_t, be_t, b_cap in broll_clips:
-                    if bs_t <= t <= be_t:
+                    if not original_graphic and bs_t <= t <= be_t:
                         state = broll_state[id(b_cap)]
                         target = int((t-bs_t)*min(state[0],120))
                         while state[1] < target:
@@ -901,11 +922,12 @@ def process_clip_pro(
                             out_frame = studio.broll_motion(_crop_to_vertical(state[2]), t-bs_t, be_t-bs_t)
                         break
 
-                out_frame = cv2.LUT(out_frame, lut)
-                _alpha_blit(out_frame, grad_rgba, 0, OUT_H - grad_rgba.shape[0], opacity=1.0)
+                if not original_graphic:
+                    out_frame = cv2.LUT(out_frame, lut)
+                    _alpha_blit(out_frame, grad_rgba, 0, OUT_H - grad_rgba.shape[0], opacity=1.0)
 
                 # Smooth slide-in hook badge
-                if hook_badge is not None and t <= 3.5:
+                if hook_badge is not None and t <= 3.5 and not original_graphic:
                     in_p = _ease_out_cubic(t / 0.30)
                     out_op = min(1.0, (3.5 - t) / 0.35)
                     dy_hook = int((1.0 - in_p) * -28)
@@ -981,4 +1003,5 @@ def process_clip_pro(
     size_mb = os.path.getsize(video_path) / (1024 * 1024) if os.path.exists(video_path) else 0
     print(f"Final Studio HD Reel ready: {video_path} ({size_mb:.2f} MB)")
     return video_path, cover_path
+
 
