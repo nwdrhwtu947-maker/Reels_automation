@@ -1513,5 +1513,57 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "m28022947": {
+    "clip_key": "WZaIciNfR1Y:1223",
+    "asset_name": "reel_m28022947.mp4",
+    "cover_asset": "cover_m28022947.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_m28022947.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_m28022947.jpg",
+    "caption": "South India Ka Himachal | Kodaikanal Hidden Trail\n\nAisa lag raha hai jaise hum Himachal ya Uttarakhand mein trek kar rahe hain! Dekho yeh secret waterfall track.\n\nCredit: Aniruddha Patil\n#kodaikanal #himachal #travel #southindia #trekking",
+    "tg_caption": "🎬 Style 19 · warm · 55s source\n🔥 <b>South India Ka Himachal | Kodaikanal Hidden Trail</b>\n🎙️ Aniruddha Patil | 🎭 money_business | ⭐ 92/100\n\nAisa lag raha hai jaise hum Himachal ya Uttarakhand mein trek kar rahe hain! Dekho yeh secret waterfall track.\n💬 <i>First Comment:</i> Aapko yeh Himachal jaisi vibe kaisi lagi? Let me know in comments! 🌲✨",
+    "first_comment": "Aapko yeh Himachal jaisi vibe kaisi lagi? Let me know in comments! 🌲✨",
+    "meta": {
+      "creator": "Aniruddha Patil",
+      "video_id": "WZaIciNfR1Y",
+      "title": "Is This India's Most Magical Hill Station? | Kodaikanal Like You've Never Seen",
+      "mood": "money_business",
+      "virality_score": 92,
+      "hook_start": 1237,
+      "hook_end": 1240,
+      "body_start": 1223,
+      "body_end": 1278,
+      "hook_text": "Kya hi sundar view hai!",
+      "cover_hook": "Himachal in South India!",
+      "keywords": [
+        "trels",
+        "himachal",
+        "uttarakhand",
+        "waterfall",
+        "bana"
+      ],
+      "look": "warm",
+      "broll_moments": [
+        {
+          "offset": 10,
+          "duration": 3.0,
+          "anchor": "flowers",
+          "query": "yellow mountain flowers blooming in valley"
+        },
+        {
+          "offset": 30,
+          "duration": 3.0,
+          "anchor": "trels",
+          "query": "winding mountain trekking trail"
+        }
+      ],
+      "seo_title": "South India Ka Himachal | Kodaikanal Hidden Trail",
+      "seo_caption": "Aisa lag raha hai jaise hum Himachal ya Uttarakhand mein trek kar rahe hain! Dekho yeh secret waterfall track.",
+      "first_comment": "Aapko yeh Himachal jaisi vibe kaisi lagi? Let me know in comments! 🌲✨",
+      "hashtags": "#kodaikanal #himachal #travel #southindia #trekking",
+      "caption_preset": "19"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
