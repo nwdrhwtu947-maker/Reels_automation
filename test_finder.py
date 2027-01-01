@@ -1,4 +1,5 @@
 import unittest
+import numpy as np
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -33,6 +34,7 @@ class FinderTests(unittest.TestCase):
             return SimpleNamespace(returncode=0)
         with patch.object(finder, "_fetch_transcript_fast", return_value=""), \
              patch.object(finder.subprocess, "run", download), \
+             patch.object(finder, "pcm16k", return_value=np.zeros(16000, dtype=np.float32)), \
              patch.object(finder, "_speech_model") as model:
             model.return_value.transcribe.return_value = (
                 [SimpleNamespace(start=5.2, end=200.6, text="spoken words " * 100)], None)
@@ -88,3 +90,4 @@ class FinderTests(unittest.TestCase):
     def test_inbox_path_validation(self):
         with self.assertRaises(ValueError):
             finder.podcast_inbox._file("../secret.mp4")
+

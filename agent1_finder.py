@@ -1,3 +1,4 @@
+from speech_audio import pcm16k
 import os
 import re
 import json
@@ -245,7 +246,7 @@ def _speech_transcript(video_id, has_cookies):
 
 def _transcribe(path):
     segments, _ = _speech_model().transcribe(
-        path, task="transcribe", beam_size=1, vad_filter=True,
+        pcm16k(path), task="transcribe", beam_size=1, vad_filter=True,
     )
     lines = []
     for seg in segments:
@@ -427,3 +428,4 @@ def download_section(video_id, start_sec, end_sec, out_path):
         if attempt == 2 or reason not in ("timeout", "download failed"):
             raise RuntimeError(f"Section download failed: {reason}")
     return buf_start
+

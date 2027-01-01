@@ -2,26 +2,52 @@ name: Telegram Approval, 5-Slot Queue & Auto Upload
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '3-58/5 * * * *'
+  workflow_run:
+    workflows: ["Daily 5 Reels Automation"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      chat_only:
+        description: 'Process Telegram commands without publishing scheduled reels'
+        type: boolean
+        default: true
+
+concurrency:
+  group: telegram-approval-main
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
   worker:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check for Telegram updates or due queue
+        id: probe
+        if: github.event_name == 'schedule'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python3 telegram_probe.py
 
       - uses: actions/setup-python@v5
+        if: github.event_name != 'schedule' || steps.probe.outputs.needed == 'true'
         with:
           python-version: '3.11'
           cache: 'pip'
 
       - uses: denoland/setup-deno@v2
+        if: github.event_name != 'schedule' || steps.probe.outputs.needed == 'true'
 
       - name: Install FFmpeg & Pro Fonts
+        if: github.event_name != 'schedule' || steps.probe.outputs.needed == 'true'
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg fontconfig
           mkdir -p assets/fonts
@@ -32,10 +58,14 @@ jobs:
           fc-cache -f assets/fonts
 
       - name: Install Dependencies
+        if: github.event_name != 'schedule' || steps.probe.outputs.needed == 'true'
         run: pip install -r requirements.txt
 
       - name: Process Approvals & Prime-Time Queue
+        if: github.event_name != 'schedule' || steps.probe.outputs.needed == 'true'
         env:
+          GL_TELEGRAM_POLL_SECONDS: ${{ github.event_name == 'workflow_run' && '90' || '0' }}
+          GL_TELEGRAM_CHAT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.chat_only && 'true' || 'false' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -50,10 +80,3 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         run: python approval_worker.py
-
-      - name: Sync State & Stats
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add pending_reels.json tg_state.json performance_stats.json 2>/dev/null || true
-          git diff --staged --quiet || (git commit -m "Sync approval queue & stats" && git pull --rebase origin main && git push)
