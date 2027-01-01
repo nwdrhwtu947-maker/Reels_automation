@@ -1354,5 +1354,58 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "7443c270": {
+    "clip_key": "DTbDop9bsDc:1635",
+    "asset_name": "reel_7443c270.mp4",
+    "cover_asset": "cover_7443c270.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_7443c270.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_7443c270.jpg",
+    "caption": "Nairobi Club Se Kidnapping Aur Phir Yeh Hua!\n\nClub mein drink mein kuch milaya aur seedhe jungle le gaye. Survival ki sachchi kahani.\n\nCredit: RealHit\n#podcast #survival #nairobi #storytime #hindi",
+    "tg_caption": "🎬 Style 24 · contrast · 145s source\n🔥 <b>Nairobi Club Se Kidnapping Aur Phir Yeh Hua!</b>\n🎙️ RealHit | 🎭 hustle_attitude | ⭐ 95/100\n\nClub mein drink mein kuch milaya aur seedhe jungle le gaye. Survival ki sachchi kahani.\n💬 <i>First Comment:</i> Aisa experience kisi ke sath na ho! 😱 Aap hote toh kya karte?",
+    "first_comment": "Aisa experience kisi ke sath na ho! 😱 Aap hote toh kya karte?",
+    "meta": {
+      "creator": "RealHit",
+      "video_id": "DTbDop9bsDc",
+      "title": "Africa's Most Dangerous Places, Somali Pirates & Surviving Club Kidnappings Ft. Raja | RealHit",
+      "mood": "hustle_attitude",
+      "virality_score": 95,
+      "hook_start": 1721,
+      "hook_end": 1723,
+      "body_start": 1635,
+      "body_end": 1780,
+      "hook_text": "Gaadi slow hui aur woh chalte vehicle se kood ga",
+      "cover_hook": "CLUB KIDNAPPING ESCAPE",
+      "keywords": [
+        "club",
+        "drink",
+        "Uber",
+        "jungle",
+        "police",
+        "paisa"
+      ],
+      "look": "contrast",
+      "broll_moments": [
+        {
+          "offset": 15,
+          "duration": 2.5,
+          "anchor": "Uber",
+          "query": "night city street taxi waiting"
+        },
+        {
+          "offset": 45,
+          "duration": 3.0,
+          "anchor": "police",
+          "query": "police lights flashing at night"
+        }
+      ],
+      "seo_title": "Nairobi Club Se Kidnapping Aur Phir Yeh Hua!",
+      "seo_caption": "Club mein drink mein kuch milaya aur seedhe jungle le gaye. Survival ki sachchi kahani.",
+      "first_comment": "Aisa experience kisi ke sath na ho! 😱 Aap hote toh kya karte?",
+      "hashtags": "#podcast #survival #nairobi #storytime #hindi",
+      "caption_preset": "24"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
