@@ -256,6 +256,38 @@ def _transcribe(path):
     return "\n".join(lines)
 
 
+def candidate_for_video(video_id):
+    """One explicitly requested episode, using the same authorized source pipeline."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}",video_id):
+        raise ValueError("Invalid YouTube video ID")
+    cookies = _setup_cookies()
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    meta = {}
+    try:
+        result = subprocess.run(_yt_cmd(cookies)+["--no-playlist","--skip-download","--dump-single-json",
+                                "--ignore-no-formats-error","--retries","1",url],
+                                capture_output=True,text=True,timeout=45)
+        if not result.returncode: meta=json.loads(result.stdout)
+    except (ValueError,subprocess.SubprocessError):
+        pass
+    errors=[]
+    for fetch in (_fetch_transcript_fast,_speech_transcript):
+        try:
+            transcript=fetch(video_id,cookies)
+            if len(transcript)>1000:
+                return dict(video_id=video_id,creator=meta.get("channel") or meta.get("uploader") or "YouTube",
+                            title=meta.get("title") or "Requested podcast",transcript=transcript,
+                            used_ts=[],target_mood="money_business")
+            errors.append("transcript too short")
+        except TranscriptUnavailable as exc:
+            errors.append(str(exc))
+            if str(exc) in ("rate limited","authentication required","access denied"):
+                break
+        except (subprocess.TimeoutExpired,ValueError):
+            errors.append("source unavailable")
+    raise TranscriptUnavailable("; ".join(errors))
+
+
 def find_podcast_candidates(max_candidates=3):
     """Roz alag creator + mood pick karke top podcast transcripts return karta hai."""
     has_cookies = _setup_cookies()
@@ -395,3 +427,4 @@ def download_section(video_id, start_sec, end_sec, out_path):
         if attempt or reason not in ("timeout", "download failed"):
             raise RuntimeError(f"Section download failed: {reason}")
     return buf_start
+

@@ -89,7 +89,7 @@ def _render_from_meta(meta, template_override=None, alt_bgm=False):
     bs, be = int(meta["body_start"]), int(meta["body_end"])
 
     # Enforce 45s - 178s duration
-    if be - bs < 45:
+    if be - bs < 45 and not meta.get("manual_range"):
         be = bs + 50
     elif be - bs > 175:
         be = bs + 175
@@ -117,6 +117,7 @@ def _render_from_meta(meta, template_override=None, alt_bgm=False):
             broll_moments=meta.get("broll_moments", []),
             watermark="GL",
             template_override=template_override,
+            edit_options=meta.get("edit_options"),
         )
     else:
         off = download_section(video_id, dl_start, dl_end, "_raw_section.mp4")
@@ -136,6 +137,7 @@ def _render_from_meta(meta, template_override=None, alt_bgm=False):
             broll_moments=meta.get("broll_moments", []),
             watermark="GL",
             template_override=template_override,
+            edit_options=meta.get("edit_options"),
         )
 
     for f in ("_raw_hook.mp4", "_raw_body.mp4", "_raw_section.mp4"):
@@ -224,4 +226,5 @@ def select_and_edit_reel(candidates):
 
 def re_edit_from_meta(meta, template_override=None):
     """Telegram '🔄 Re-Edit' button ke liye naye song + naye caption style se re-render."""
-    return _render_from_meta(meta, template_override=template_override, alt_bgm=True)
+    return _render_from_meta(meta, template_override=template_override, alt_bgm=meta.get("edit_options",{}).get("alternate_music", True))
+

@@ -14,13 +14,30 @@ Turn a long podcast into a **9:16 reel with animated Roman Hinglish captions**. 
 | [02 · One line, nine caption styles](docs/media/hinglish-styles.mp4) | Compare how the same three words read with a highlight, an italic quote or a bold keyword. | 7.2 s |
 | [03 · All 52 animated presets](docs/media/52-caption-presets.mp4) | Four styles play at a time. Note the number of the one you want to use. | 32.5 s |
 
-The demos are silent. The first two use a generated studio still and sample timings to demonstrate composition and the project’s caption renderer. The third is the original GL V2 style comparison.
+The demos are silent. The first two use a generated studio still and sample timings to demonstrate composition and the project’s caption renderer. The third is the original V2 comparison retained for reference. The current V3 previews are below.
+
+## Caption engine V3
+
+[![Actual V3 renderer comparison across all 52 presets](docs/media/caption-v3-gallery.jpg)](GL-Presets.html)
+
+[Watch a V3 sample render](docs/media/caption-v3-sample.mp4) (silent, generated studio still and simulated word timestamps).
+
+The updated renderer explicitly registers working font files, uses sharper contrast, distinct type treatments and gentler motion. Preset IDs remain unchanged. The gallery uses an existing generated studio still and sample timings. [Open the interactive preview](GL-Presets.html) to test your own words.
+
+## Edit from Telegram
+
+- **Edit with chat** — send `caption sahi karo`, `caption niche`, `preset 19`, `professional editing`, `no music` or `more B-roll`.
+- **Add podcast link** — send an authorized YouTube video link. The pipeline selects an excerpt for a new preview.
+- **Add script** — send the words actually spoken in the selected podcast. The editor matches them to available source timestamps, and reports when no matching excerpt is available.
+- **Fix captions** — re-transcribe and render the same preset with V3. Check names and Hinglish spellings before approving.
+
+New requests are handled when the approval worker polls, normally every 15 minutes. You can run the worker manually from main. All drafts still require approval; the worker also handles any previously approved due uploads.
 
 ## How Hinglish captions work
 
 A speaker asks **“आपका business कैसे grow होगा?”** The editor keeps the English words and writes the Hindi sounds in Roman letters. The result reads **“aapka business kaise grow hoga?”**
 
-Faster Whisper supplies word timestamps. The [caption editor](editor_4_7.py) groups up to three words at a time and breaks at pauses or punctuation. [Roman spelling](roman_captions.py) keeps the word order intact. In a 1080 × 1920 export, the 52 V2 styles share a lower-third anchor around **74% of the frame height**.
+Faster Whisper supplies word timestamps. The [caption editor](editor_4_7.py) groups up to three words at a time and breaks at pauses or punctuation. [Roman spelling](roman_captions.py) keeps the word order intact. In a 1080 × 1920 export, the 52 V3 styles share a lower-third anchor around **74% of the frame height**.
 
 [![Nine versions of Jaipur ka future, including Attention, Podcast, Aura Glow, Marker and Blue Card](docs/media/typography.gif)](docs/media/hinglish-styles.mp4)
 
@@ -47,7 +64,7 @@ To use one look across a series, put its number in [caption_preset.txt](caption_
 ## Studio editing and delivery
 
 - **Cut to the idea.** Rank recent long-form uploads from your source channels, compare candidate hooks against transcript timestamps and time stock shots to spoken keywords.
-- **Follow the speaker.** Lower-face movement helps choose a subject in interview shots. A gentle push-in emphasizes selected words on suitable single-speaker shots.
+- **Follow the speaker.** Lower-face movement helps choose a subject in interview shots. Speech-beat camera cues use eased push-ins when the selected face is safely framed. Cutaways get a restrained motion treatment.
 - **Finish the edit.** Exposure-aware color adjustment runs before captions. The editor selects a sharp cover frame, fits a short headline, adds quiet transition sounds and lowers optional local music under speech.
 - **Track each upload.** The worker records an intent before contacting each destination and saves the returned media ID. An ambiguous result pauses for review.
 
@@ -67,3 +84,4 @@ Read [studio controls and recovery](docs/SETUP.md#studio-controls) before enabli
 ---
 
 Built by **Narendra Kumawat** · **GL Media House**, Jaipur
+

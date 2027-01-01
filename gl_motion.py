@@ -3,6 +3,7 @@ import json
 import subprocess
 import os
 import random
+import struct
 
 from pathlib import Path
 import numpy as np
@@ -22,7 +23,8 @@ def choose_preset():
 
 
 class Motion:
-    def __init__(self, name=None):
+    def __init__(self, name=None, options=None):
+        self.options = options or {}
         env = {k: os.environ[k] for k in ("PATH", "HOME", "NODE_PATH", "LANG", "TMPDIR", "SystemRoot", "USERPROFILE") if k in os.environ}
         cache = Path.home() / ".cache" / "gl-canvas-0.1.100"
         worker = ROOT / "gl_canvas.cjs"
@@ -45,7 +47,7 @@ class Motion:
                 self.index = int(key) - 1
             else:
                 self.index = [s.lower() for s in self.names].index(key)
-            print(f"GL captions V2 | {self.index+1}/52 | {self.names[self.index]}", flush=True)
+            print(f"GL captions V3 | {self.index+1}/52 | {self.names[self.index]}", flush=True)
         except Exception:
             self.close()
             raise
@@ -53,16 +55,20 @@ class Motion:
     def frame(self, card, t):
         words = [dict(text=w['w'], keyword=bool(w.get('keyword')), start=w['s'], end=w['e']) for w in card['words']]
         words[-1]['end'] = max(words[-1]['end'], card['end'])
-        self.proc.stdin.write((json.dumps([self.index, words, t]) + "\n").encode())
+        self.proc.stdin.write((json.dumps([self.index, words, t, self.options]) + "\n").encode())
         self.proc.stdin.flush()
-        header = self.proc.stdout.read(4)
-        if not header:
+        header = self.proc.stdout.read(16)
+        if len(header) != 16:
             raise RuntimeError("GL canvas worker closed")
-        y = int.from_bytes(header, "big")
-        im = Image.frombytes("RGBA", (1080, 700), self.proc.stdout.read(1080*700*4))
-        box = im.getbbox()
-        if box:
-            return np.asarray(im.crop(box)), box[0], y + box[1]
+        x, y, w, h = struct.unpack(">IIII", header)
+        if not w or not h:
+            return None
+        if x+w > 1080 or y+h > 1920:
+            raise RuntimeError("Caption outside video frame")
+        raw = self.proc.stdout.read(w*h*4)
+        if len(raw) != w*h*4:
+            raise RuntimeError("Incomplete canvas output")
+        return np.asarray(Image.frombytes("RGBA", (w,h),raw)), x, y
 
     def close(self):
         try:
@@ -80,6 +86,8 @@ if __name__ == '__main__':
         sample = dict(end=1.6, words=[dict(w=w, s=i*.4, e=i*.4+.4)
                                      for i,w in enumerate("Jaipur ka future".split())])
         assert len(engine.names) == 52
+        multilingual = dict(end=1.6, words=[dict(w=w,s=i*.4,e=i*.4+.4,keyword=i==1)
+                                          for i,w in enumerate(["₹50","English","Hinglish"])])
         for i,name in enumerate(engine.names):
             engine.index = i
             for t in (.15, .63, 1.2):
@@ -87,6 +95,10 @@ if __name__ == '__main__':
                 h,w = rgba.shape[:2]
                 assert 0 <= x < x+w <= 1080 and 0 <= y < y+h <= 1920, name
             assert engine.frame(sample, 2) is None
+            rgba,x,y=engine.frame(multilingual,1.02)
+            assert rgba[:,:,3].max()>200 and 0<=x<x+rgba.shape[1]<=1080, name
+            assert 1050<=y<y+rgba.shape[0]<=1830, name
         print('52 presets passed')
     finally:
         engine.close()
+

@@ -1,6 +1,7 @@
 """Roman Hinglish captions. Preserve the original words and their timing."""
 import json
 import re
+import unicodedata
 
 # Common spellings take priority over model suggestions.
 KNOWN = dict(pair.split(':') for pair in """
@@ -14,6 +15,9 @@ KNOWN = dict(pair.split(':') for pair in """
 पैसे:paise काम:kaam जयपुर:Jaipur आज:aaj अभी:abhi ज़मीन:zameen जमीन:zameen
 बिजनेस:business बिज़नेस:business ग्रो:grow मार्केट:market ट्रेड:trade
 वीडियो:video इंग्लिश:English कैप्शन:caption सेल्स:sales प्लॉट:plot रियल:real एस्टेट:estate रोड:road
+फाइनेंस:finance एडिट:edit एडिटिंग:editing ऑटोमेशन:automation सिस्टम:system पॉडकास्ट:podcast
+रियलिटी:reality टेक्नोलॉजी:technology क्रिएटर:creator कंटेंट:content वायरल:viral
+इंस्टाग्राम:Instagram यूट्यूब:YouTube प्रॉफिट:profit प्रोजेक्ट:project कस्टमर:customer
 """.split())
 
 # Offline fallback for unknown words when the spelling service is unavailable.
@@ -39,6 +43,9 @@ def phonetic(word):
 
 
 def romanize(tokens, suggest=None):
+    # Remove invisible direction marks and broken decoder placeholders, not spoken words.
+    tokens = [unicodedata.normalize("NFC", str(t)).replace("\ufffd", "").replace("\u200b", "")
+              .replace("\u200c","").replace("\u200d","").replace("\ufeff","") for t in tokens]
     # Only Devanagari spans may change. Latin words cannot be translated or reordered.
     missing = list(dict.fromkeys(w for t in tokens for w in WORD.findall(t) if w not in KNOWN))
     spellings = dict(KNOWN)
@@ -65,3 +72,4 @@ def romanize(tokens, suggest=None):
         return spellings.get(word) or phonetic(word)
 
     return [WORD.sub(replace, token).translate(str.maketrans(OTHER)) for token in tokens]
+
