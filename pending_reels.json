@@ -1407,5 +1407,58 @@
     },
     "status": "pending",
     "reedit_count": 0
+  },
+  "5266d5d2": {
+    "clip_key": "j0avbl-spJg:121",
+    "asset_name": "reel_5266d5d2.mp4",
+    "cover_asset": "cover_5266d5d2.jpg",
+    "video_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/reel_5266d5d2.mp4",
+    "cover_url": "https://github.com/nwdrhwtu947-maker/Reels_automation/releases/download/pending-reels/cover_5266d5d2.jpg",
+    "caption": "Encryption Apocalypse: Kyun Khatre Mein Hain Aapke Paise?\n\nQuantum computers aur cyber attacks se kaise bachenge aapke bank accounts aur UPI? Jaaniye is shocking sachai ko.\n\nCredit: Think School\n#cybersecurity #quantum #crypto #tech #thinkschool #hindi",
+    "tg_caption": "🎬 Style 26 · contrast · 99s source\n🔥 <b>Encryption Apocalypse: Kyun Khatre Mein Hain Aapke Paise?</b>\n🎙️ Think School | 🎭 deep_motivation | ⭐ 94/100\n\nQuantum computers aur cyber attacks se kaise bachenge aapke bank accounts aur UPI? Jaaniye is shocking sachai ko.\n💬 <i>First Comment:</i> Aapke hisaab se kya hamara digital data sach mein safe hai? 🛡️",
+    "first_comment": "Aapke hisaab se kya hamara digital data sach mein safe hai? 🛡️",
+    "meta": {
+      "creator": "Think School",
+      "video_id": "j0avbl-spJg",
+      "title": "World Emergency: Why Are Governments and Banks Suddenly Under Threat?",
+      "mood": "deep_motivation",
+      "virality_score": 94,
+      "hook_start": 627,
+      "hook_end": 631,
+      "body_start": 121,
+      "body_end": 220,
+      "hook_text": "China ne Bharat ke power grid ko nishana banaya!",
+      "cover_hook": "CYBER APOCALYPSE ALERT",
+      "keywords": [
+        "encryption",
+        "quantum",
+        "cyber",
+        "bitcoin",
+        "hacker",
+        "bank"
+      ],
+      "look": "contrast",
+      "broll_moments": [
+        {
+          "offset": 10,
+          "duration": 3.0,
+          "anchor": "bank",
+          "query": "digital banking security shield hacking code interface"
+        },
+        {
+          "offset": 45,
+          "duration": 2.5,
+          "anchor": "bitcoin",
+          "query": "cryptocurrency chart falling on screen"
+        }
+      ],
+      "seo_title": "Encryption Apocalypse: Kyun Khatre Mein Hain Aapke Paise?",
+      "seo_caption": "Quantum computers aur cyber attacks se kaise bachenge aapke bank accounts aur UPI? Jaaniye is shocking sachai ko.",
+      "first_comment": "Aapke hisaab se kya hamara digital data sach mein safe hai? 🛡️",
+      "hashtags": "#cybersecurity #quantum #crypto #tech #thinkschool #hindi",
+      "caption_preset": "26"
+    },
+    "status": "pending",
+    "reedit_count": 0
   }
 }
